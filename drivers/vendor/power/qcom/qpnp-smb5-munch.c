@@ -1975,8 +1975,10 @@ static int smb5_usb_port_get_prop(struct power_supply *psy,
 		rc = smblib_get_prop_input_current_settled(chg, val);
 		break;
 	default:
-		pr_err_ratelimited("Get prop %d is not supported in pc_port\n",
-				psp);
+		/* SCOPE is probed by power_supply_is_system_supplied() */
+		if (psp != POWER_SUPPLY_PROP_SCOPE)
+			pr_err_ratelimited("Get prop %d is not supported in pc_port\n",
+					psp);
 		return -EINVAL;
 	}
 
@@ -3279,7 +3281,9 @@ static int smb5_batt_get_prop(struct power_supply *psy,
 		 val->intval = chg->cp_to_sw_status;
 		break;
 	default:
-		pr_err("batt power supply prop %d not supported\n", psp);
+		/* SCOPE is probed by power_supply_is_system_supplied() */
+		if (psp != POWER_SUPPLY_PROP_SCOPE)
+			pr_err("batt power supply prop %d not supported\n", psp);
 		return -EINVAL;
 	}
 
