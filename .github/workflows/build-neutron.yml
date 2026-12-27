@@ -33,6 +33,8 @@ jobs:
           export ARCH=arm64 LLVM=1 LLVM_IAS=1
           make O=out gki_defconfig
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
+          printf 'CONFIG_EFI_ARMSTUB_DTB_LOADER=y\nCONFIG_EFIVAR_FS=m\nCONFIG_DMI=y\n' >> out/.config
           make O=out olddefconfig
           grep -E 'CONFIG_RUST=|CONFIG_CFI|CONFIG_LTO|CONFIG_KSU=' out/.config || true
           make O=out -j$(nproc) Image dtbs modules 2>&1 | tee build.log
