@@ -1,0 +1,52 @@
+name: Build munch 6.18 (Neutron)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3
+      - name: Neutron Clang 06092026
+        run: |
+          mkdir -p $HOME/neutron
+          curl -fL https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst -o /tmp/neutron.tar.zst
+          tar --zstd -xf /tmp/neutron.tar.zst -C $HOME/neutron
+          ls $HOME/neutron
+          find $HOME/neutron -maxdepth 2 -name clang -type f | head
+      - name: Rust 1.91.1 + bindgen
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.91.1 --profile minimal
+          source $HOME/.cargo/env
+          cargo install --locked bindgen-cli
+          rustc --version; bindgen --version
+      - name: Build
+        run: |
+          source $HOME/.cargo/env
+          CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
+          export PATH="$(dirname $CLANG_BIN):$HOME/.cargo/bin:$PATH"
+          clang --version; ld.lld --version
+          export ARCH=arm64 LLVM=1 LLVM_IAS=1
+          make O=out gki_defconfig
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
+          make O=out olddefconfig
+          grep -E 'CONFIG_RUST=|CONFIG_CFI|CONFIG_LTO|CONFIG_KSU=' out/.config || true
+          make O=out -j$(nproc) Image dtbs modules 2>&1 | tee build.log
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p dist
+          cp -v out/arch/arm64/boot/Image dist/ 2>/dev/null || true
+          cp -v out/.config dist/config 2>/dev/null || true
+          cp -v build.log dist/ 2>/dev/null || true
+          find out/arch/arm64/boot/dts/qcom -name '*munch*' \( -name '*.dtb' -o -name '*.dtbo' \) -exec cp -v {} dist/ \; 2>/dev/null || true
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: munch-6.18-neutron-06092026
+          path: dist/
