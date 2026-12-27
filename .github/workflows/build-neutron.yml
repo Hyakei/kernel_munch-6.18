@@ -35,6 +35,7 @@ jobs:
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
           printf 'CONFIG_EFI_ARMSTUB_DTB_LOADER=y\nCONFIG_EFIVAR_FS=m\nCONFIG_DMI=y\n' >> out/.config
+          printf '# CONFIG_GKI_HIDDEN_DRM_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_MCP251XFD_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_CRYPTO_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_UFS_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_MMC_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_GPIO_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_X86_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_MTK_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_VIRTUAL_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_HYPERVISOR_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_NET_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_ETHERNET_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_XFRM_OFFLOAD_CONFIGS is not set\n' >> out/.config
           make O=out olddefconfig
           grep -E 'CONFIG_RUST=|CONFIG_CFI|CONFIG_LTO|CONFIG_KSU=' out/.config || true
           make O=out -j$(nproc) Image dtbs modules 2>&1 | tee build.log
