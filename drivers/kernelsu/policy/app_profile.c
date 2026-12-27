@@ -91,7 +91,8 @@ static void disable_seccomp(void)
     // When disabling Seccomp, ensure that current->sighand->siglock is held during the operation.
     spin_lock_irq(&current->sighand->siglock);
     // disable seccomp
-#if defined(CONFIG_GENERIC_ENTRY) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
+#if defined(CONFIG_GENERIC_ENTRY) &&                                           \
+    LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
     clear_syscall_work(SECCOMP);
 #else
     clear_thread_flag(TIF_SECCOMP);
@@ -210,9 +211,11 @@ int escape_with_root_profile(void)
         set_thread_flag(TIF_KSU_DISABLE_ESCAPE_WITH_ROOT);
     }
 
+    rcu_read_lock();
     for_each_thread (p, t) {
-        ksu_set_task_tracepoint_flag(t);
+        ksu_mark_task(t, true);
     }
+    rcu_read_unlock();
 
     setup_mount_ns(profile->namespaces);
     ksu_put_root_profile(profile);

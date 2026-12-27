@@ -2,7 +2,6 @@
 /*
  * Copyright (C) 2023 bmax121. All Rights Reserved.
  */
-
 #ifdef __aarch64__
 
 #include "../patch_memory.h"
@@ -83,11 +82,11 @@ fail:
 // https://cs.android.com/android/_/android/kernel/common/+/6d9f07d8f1ffc310a6877153fe882f35ae380799
 // So we need to grep kernel source code to detect which one to use.
 #if KSU_NEW_DCACHE_FLUSH
-#define ksu_flush_dcache(start, sz)                                                                                    \
-    ({                                                                                                                 \
-        unsigned long __start = (start);                                                                               \
-        unsigned long __end = __start + (sz);                                                                          \
-        dcache_clean_inval_poc(__start, __end);                                                                        \
+#define ksu_flush_dcache(start, sz)                                            \
+    ({                                                                         \
+        unsigned long __start = (start);                                       \
+        unsigned long __end = __start + (sz);                                  \
+        dcache_clean_inval_poc(__start, __end);                                \
     })
 #define ksu_flush_icache(start, end) caches_clean_inval_pou(start, end)
 #else
