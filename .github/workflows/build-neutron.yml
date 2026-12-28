@@ -38,6 +38,7 @@ jobs:
           rustc --version; bindgen --version
       - name: Build
         run: |
+          set -eo pipefail
           source $HOME/.cargo/env
           CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
           export PATH="$(dirname $CLANG_BIN):$HOME/.cargo/bin:$PATH"
