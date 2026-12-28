@@ -30,18 +30,11 @@ jobs:
           tar --zstd -xf /tmp/neutron.tar.zst -C $HOME/neutron
           ls $HOME/neutron
           find $HOME/neutron -maxdepth 2 -name clang -type f | head
-      - name: Rust 1.91.1 + bindgen
-        run: |
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain 1.91.1 --profile minimal
-          source $HOME/.cargo/env
-          cargo install --locked bindgen-cli
-          rustc --version; bindgen --version
       - name: Build
         run: |
           set -eo pipefail
-          source $HOME/.cargo/env
           CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
-          export PATH="$(dirname $CLANG_BIN):$HOME/.cargo/bin:$PATH"
+          export PATH="$(dirname $CLANG_BIN):$PATH"
           clang --version; ld.lld --version
           export ARCH=arm64 LLVM=1 LLVM_IAS=1
           export CCACHE_DIR="$HOME/.ccache"
