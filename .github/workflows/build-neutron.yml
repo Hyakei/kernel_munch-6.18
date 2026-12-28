@@ -47,6 +47,7 @@ jobs:
           export CCACHE_DIR="$HOME/.ccache"
           ccache --max-size=2G
           ccache --zero-stats
+          trap 'ccache --show-stats || true' EXIT
           # ccache wraps clang; LTO link still runs in full each build.
           make O=out gki_defconfig
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
