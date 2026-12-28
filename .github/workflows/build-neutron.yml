@@ -14,12 +14,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3 zip ccache
       - name: Restore ccache
-        uses: actions/cache@v4
+        id: ccache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.ccache
           key: ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-${{ github.sha }}
           restore-keys: |
             ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-
+            ccache-neutron06092026-${{ hashFiles('arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-
             ccache-neutron06092026-
       - name: Neutron Clang 06092026
         run: |
@@ -56,6 +58,15 @@ jobs:
           make O=out dtbo.img dtb.img 2>&1 | tee -a build.log
           ls -la out/arch/arm64/boot/dtbo.img out/arch/arm64/boot/dtb.img
           ccache --show-stats
+      # Save explicitly with always(): the combined actions/cache post step
+      # is skipped when a later step fails (e.g. packing), which left the
+      # cache empty after run 52243437181 despite a full compile.
+      - name: Save ccache
+        if: always() && steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-${{ github.sha }}
       - name: Collect and pack flashable AnyKernel3 zip
         if: always()
         run: |
