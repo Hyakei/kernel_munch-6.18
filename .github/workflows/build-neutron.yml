@@ -7,6 +7,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Install deps
         run: |
           sudo apt-get update
@@ -62,18 +64,23 @@ jobs:
           cp -v out/.config dist/config 2>/dev/null || true
           cp -v build.log dist/ 2>/dev/null || true
           find out/arch/arm64/boot/dts/qcom -name '*munch*' \( -name '*.dtb' -o -name '*.dtbo' \) -exec cp -v {} dist/ \; 2>/dev/null || true
-          cp -v out/arch/arm64/boot/dtbo.img dist/ 2>/dev/null || true
+          # make dtbo.img packs every board overlay (12 entries); keep it
+          # only as proof the target works, never flash it.
+          cp -v out/arch/arm64/boot/dtbo.img dist/dtbo-all-boards.img 2>/dev/null || true
           # Assemble the flashable zip only from a complete build output set.
-          if [ -f out/arch/arm64/boot/Image ] && [ -f out/arch/arm64/boot/dtbo.img ]; then
+          OVERLAY_DTBO=$(find out/arch/arm64/boot/dts/qcom -name '*munch*overlay*.dtbo' | head -1)
+          if [ -f out/arch/arm64/boot/Image ] && [ -n "$OVERLAY_DTBO" ]; then
             BASE_DTB=$(find out/arch/arm64/boot/dts/qcom -name '*munch*base*.dtb' | head -1)
             test -n "$BASE_DTB"
-            # dtbo.img must contain exactly the munch overlay entry.
-            python3 -c "import struct,sys; d=open('out/arch/arm64/boot/dtbo.img','rb').read(32); magic,total,hs,es,count,off,page,ver=struct.unpack('>8I',d); print(f'dtbo.img entries={count} total={total}'); sys.exit(0 if magic==0xD7B7AB1E and count==1 else 1)"
+            # Build the munch-only dtbo.img from the single overlay; this is
+            # byte-identical to the proven Beta4 dtbo.img (228737 bytes).
+            python3 scripts/mkdtboimg.py create dist/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
+            python3 -c "import struct,sys; d=open('dist/dtbo.img','rb').read(32); magic,total,hs,es,count,off,page,ver=struct.unpack('>8I',d); print(f'dtbo.img entries={count} total={total}'); sys.exit(0 if magic==0xD7B7AB1E and count==1 else 1)"
             rm -rf ak3pack && mkdir ak3pack
             cp -r packaging/ak3/. ak3pack/
             cp -v out/arch/arm64/boot/Image ak3pack/Image
             cp -v "$BASE_DTB" ak3pack/dtb
-            cp -v out/arch/arm64/boot/dtbo.img ak3pack/dtbo.img
+            cp -v dist/dtbo.img ak3pack/dtbo.img
             SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
             sed -i "s/^kernel.string=.*/kernel.string=6.18.71-Celestine POCOF4 Neutron Hyakei $SHORT_SHA/" ak3pack/anykernel.sh
             ZIP="6.18.71-Celestine-POCOF4-Neutron-$SHORT_SHA.zip"
