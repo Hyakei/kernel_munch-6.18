@@ -140,7 +140,8 @@ int msm_dss_config_vreg(struct device *dev, struct dss_vreg *in_vreg,
 				curr_vreg->vreg_name);
 			rc = PTR_ERR_OR_ZERO(curr_vreg->vreg);
 			if (rc) {
-				DEV_ERR("%pS->%s: %s get failed. rc=%d\n",
+				if (rc != -EPROBE_DEFER)
+					DEV_ERR("%pS->%s: %s get failed. rc=%d\n",
 					 __builtin_return_address(0), __func__,
 					 curr_vreg->vreg_name, rc);
 				curr_vreg->vreg = NULL;
@@ -358,7 +359,8 @@ int msm_dss_get_clk(struct device *dev, struct dss_clk *clk_arry, int num_clk)
 		clk_arry[i].clk = clk_get(dev, clk_arry[i].clk_name);
 		rc = PTR_ERR_OR_ZERO(clk_arry[i].clk);
 		if (rc) {
-			DEV_ERR("%pS->%s: '%s' get failed. rc=%d\n",
+			if (rc != -EPROBE_DEFER)
+				DEV_ERR("%pS->%s: '%s' get failed. rc=%d\n",
 				__builtin_return_address(0), __func__,
 				clk_arry[i].clk_name, rc);
 			goto error;
