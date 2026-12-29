@@ -77,7 +77,8 @@ static int mdss_pll_resource_init(struct platform_device *pdev,
 
 	rc = msm_dss_get_clk(&pdev->dev, mp->clk_config, mp->num_clk);
 	if (rc) {
-		pr_err("Clock get failed rc=%d\n", rc);
+		if (rc != -EPROBE_DEFER)
+			pr_err("Clock get failed rc=%d\n", rc);
 		goto clk_err;
 	}
 

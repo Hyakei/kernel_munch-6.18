@@ -5422,7 +5422,7 @@ static int fastrpc_probe(struct platform_device *pdev)
 				AUDIO_PDR_ADSP_SERVICE_NAME,
 				&me->channel[cid].spd[session].get_service_nb);
 		if (ret)
-			pr_warn("adsprpc: %s: get service location failed with %d for %s (%s)\n",
+			pr_warn_ratelimited("adsprpc: %s: get service location failed with %d for %s (%s)\n",
 				__func__, ret, AUDIO_PDR_ADSP_SERVICE_NAME,
 				AUDIO_PDR_SERVICE_LOCATION_CLIENT_NAME);
 		else
@@ -5443,7 +5443,7 @@ static int fastrpc_probe(struct platform_device *pdev)
 				SENSORS_PDR_ADSP_SERVICE_NAME,
 				&me->channel[cid].spd[session].get_service_nb);
 		if (ret)
-			pr_warn("adsprpc: %s: get service location failed with %d for %s (%s)\n",
+			pr_warn_ratelimited("adsprpc: %s: get service location failed with %d for %s (%s)\n",
 				__func__, ret, SENSORS_PDR_SLPI_SERVICE_NAME,
 				SENSORS_PDR_ADSP_SERVICE_LOCATION_CLIENT_NAME);
 		else
@@ -5464,7 +5464,7 @@ static int fastrpc_probe(struct platform_device *pdev)
 				SENSORS_PDR_SLPI_SERVICE_NAME,
 				&me->channel[cid].spd[session].get_service_nb);
 		if (ret)
-			pr_warn("adsprpc: %s: get service location failed with %d for %s (%s)\n",
+			pr_warn_ratelimited("adsprpc: %s: get service location failed with %d for %s (%s)\n",
 				__func__, ret, SENSORS_PDR_SLPI_SERVICE_NAME,
 				SENSORS_PDR_SLPI_SERVICE_LOCATION_CLIENT_NAME);
 		else
