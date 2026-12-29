@@ -38,7 +38,7 @@ jobs:
           clang --version; ld.lld --version
           export ARCH=arm64 LLVM=1 LLVM_IAS=1
           export CCACHE_DIR="$HOME/.ccache"
-          ccache --max-size=2G
+          ccache --max-size=4G
           ccache --zero-stats
           trap 'ccache --show-stats || true' EXIT
           # ccache wraps clang; LTO link still runs in full each build.
