@@ -5,6 +5,17 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+# drivers/kernelsu is a symlink into the BakaSU submodule; a plain
+# clone leaves KernelSU/ empty and the build dies in Kconfig.
+if [ ! -e drivers/kernelsu/Kconfig ]; then
+	if [ -d .git ]; then
+		git submodule update --init KernelSU
+	else
+		echo "KernelSU submodule missing and not a git checkout" >&2
+		exit 1
+	fi
+fi
 OUT=$(realpath -m "${1:-out}")
 CC=${CC:-clang}
 JOBS=${JOBS:-$(nproc)}
@@ -17,12 +28,20 @@ for tool in ${CC##* } ld.lld llvm-objcopy python3 git bc flex bison; do
 	command -v "$tool" > /dev/null || { echo "missing tool: $tool" >&2; exit 1; }
 done
 
-mk() { make O="$OUT" ARCH=arm64 LLVM=1 LOCALVERSION= CC="$CC" -j"$JOBS" "$@"; }
+mk() { make O="$OUT" ARCH=arm64 LLVM=1 CC="$CC" -j"$JOBS" "$@"; }
 
 mkdir -p "$OUT"
 ./scripts/kconfig/merge_config.sh -m -O "$OUT" $CONFIGS/gki_defconfig \
-	$CONFIGS/munch-camera.fragment $CONFIGS/munch.fragment > "$OUT/merge_config.log"
+	$CONFIGS/munch.fragment $CONFIGS/munch-camera.fragment > "$OUT/merge_config.log"
 mk olddefconfig
+# Same final-config asserts as CI: fail loudly instead of silently
+# building a different kernel when the environment differs.
+for k in CONFIG_KSU=y CONFIG_KSU_SUSFS=y CONFIG_EFIVAR_FS=y CONFIG_LTO_NONE=y; do
+	grep -qx "$k" "$OUT/.config" || { echo "missing $k" >&2; exit 1; }
+done
+grep -qx '# CONFIG_CFI is not set' "$OUT/.config"
+! grep -q '^CONFIG_RUST=y' "$OUT/.config"
+[ "$(grep -c '^CONFIG_GKI_HIDDEN_.*=y' "$OUT/.config")" = 14 ]
 mk Image qcom/sm8250-xiaomi-munch.dtb
 
 ZIP=$OUT/zip

@@ -3,7 +3,7 @@
 One command builds the kernel, both device trees and the zip for the recovery, in the same way as the published builds:
 
 ```
-git clone --depth 1 -b android17-6.18 https://github.com/olzhas0986/kernel_munch-6.18.git
+git clone --depth 1 --recurse-submodules -b android17-6.18 https://github.com/Hyakei/kernel_munch-6.18.git
 cd kernel_munch-6.18
 munch/build.sh
 ```
@@ -14,7 +14,8 @@ The zip is `out/<version>-munch.zip`. It contains `Image`, `dtb` and `dtbo.img`.
 
 ## Needed
 
-- clang and lld. The published builds use clang 23.1.7; other versions are not tested by us.
+- clang and lld. Upstream published builds use clang 23.1.7; this fork's CI uses Neutron Clang 06092026. Other versions are not tested.
+- The BakaSU submodule (`KernelSU/`); `munch/build.sh` initializes it if missing.
 - git, make, python3, bc, flex, bison, pahole and the headers of openssl and libelf.
 - About 10 GB of free space.
 
@@ -33,7 +34,7 @@ KernelPatch is not part of this tree. Build `kptools` and `kpimg` from https://g
 
 ## Building by hand
 
-The configuration is `gki_defconfig` + `munch-camera.fragment` + `munch.fragment`, merged by `scripts/kconfig/merge_config.sh`. A build with `gki_defconfig` alone does not start on this phone.
+The configuration is `gki_defconfig` + `munch.fragment` + `munch-camera.fragment`, merged by `scripts/kconfig/merge_config.sh`. A build with `gki_defconfig` alone does not start on this phone.
 
 | File in the zip | Source |
 |---|---|
