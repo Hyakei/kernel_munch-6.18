@@ -564,6 +564,9 @@ CONFIG_IRQ_SBALANCE=y
 CONFIG_IRQ_SBALANCE_POLL_MSEC=3000
 CONFIG_IRQ_SBALANCE_THRESH=1024
 
+# FSA4480 analog audio switch (USB-C passive headset routing)
+CONFIG_QCOM_FSA4480_I2C=y
+
 # Xiaomi HyperOS Millet freezer monitor (cmillet); compiled in but
 # only activates at runtime on the MIUI/HyperOS flash variant
 # (e404_args=dtbo_oem), inert on AOSP/CLO.
