@@ -728,35 +728,18 @@ void elv_update_nr_hw_queues(struct request_queue *q,
  */
 void elevator_set_default(struct request_queue *q)
 {
-	struct elv_change_ctx ctx = {
-		.name = "mq-deadline",
-		.no_uevent = true,
-	};
-	int err;
-
 	/* now we allow to switch elevator */
 	blk_queue_flag_clear(QUEUE_FLAG_NO_ELV_SWITCH, q);
 
-	if (q->tag_set->flags & BLK_MQ_F_NO_SCHED_BY_DEFAULT)
-		return;
-
 	/*
-	 * For single queue devices, default to using mq-deadline. If we
-	 * have multiple queues or mq-deadline is not available, default
-	 * to "none".
+	 * Default to "none": on this device's UFS, BFQ as the default
+	 * scheduler cut CPDT sequential read from ~768 MB/s to
+	 * ~224 MB/s and random read from ~17 MB/s to ~6 MB/s
+	 * (measured A/B on device). The 4.19 E404 stack likewise
+	 * keeps BFQ off and uses SSG; until SSG is ported, "none"
+	 * is the fast default and BFQ stays available for manual
+	 * switching through sysfs.
 	 */
-	ctx.type = elevator_find_get(ctx.name);
-	if (!ctx.type)
-		return;
-
-	if ((q->nr_hw_queues == 1 ||
-			blk_mq_is_shared_tags(q->tag_set->flags))) {
-		err = elevator_change(q, &ctx);
-		if (err < 0)
-			pr_warn("\"%s\" elevator initialization, failed %d, falling back to \"none\"\n",
-					ctx.name, err);
-	}
-	elevator_put(ctx.type);
 }
 
 void elevator_set_none(struct request_queue *q)
