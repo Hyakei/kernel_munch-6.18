@@ -544,3 +544,8 @@ CONFIG_MSM_PERFORMANCE=y
 
 CONFIG_QTI_BCL_PMIC5=y
 CONFIG_MUNCH_BCL_GPU=y
+
+# LRNG v60 (smuellerDD) drop-in random replacement, same
+# continuous-compression setting as the E404 4.19 kernel.
+CONFIG_LRNG=y
+CONFIG_LRNG_CONTINUOUS_COMPRESSION_DISABLED=y
