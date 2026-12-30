@@ -551,3 +551,7 @@ CONFIG_MUNCH_BCL_GPU=y
 CONFIG_LRNG=y
 
 # CONFIG_RANDOM_DEFAULT_IMPL is not set
+
+# Scheduler statistics accounting runs on every context switch;
+# nothing on the phone consumes it.
+# CONFIG_SCHEDSTATS is not set
