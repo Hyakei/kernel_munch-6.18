@@ -165,6 +165,11 @@ static ssize_t brightness_clone_store(struct device *dev,
 	if (rc)
 		return rc;
 
+	brightness = min(brightness,
+			 c_conn->bl_device->props.max_brightness);
+	if (brightness == READ_ONCE(c_conn->brightness_clone))
+		return count;
+
 	WRITE_ONCE(c_conn->brightness_clone, brightness);
 	kobject_uevent_env(&dev->kobj, KOBJ_CHANGE, envp);
 	sysfs_notify(&dev->kobj, NULL, "brightness_clone");
@@ -218,6 +223,7 @@ static int sde_backlight_setup(struct sde_connector *c_conn,
 		c_conn->bl_device = NULL;
 		return -ENODEV;
 	}
+	c_conn->brightness_clone = props.brightness;
 	if (device_create_file(&c_conn->bl_device->dev, &dev_attr_brightness_clone))
 		SDE_ERROR("Failed to create brightness_clone\n");
 	return 0;
