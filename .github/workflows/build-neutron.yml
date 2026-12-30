@@ -88,12 +88,10 @@ jobs:
             python3 -c "import struct,sys; d=open('dist/dtbo.img','rb').read(32); magic,total,hs,es,count,off,page,ver=struct.unpack('>8I',d); print(f'dtbo.img entries={count} total={total}'); sys.exit(0 if magic==0xD7B7AB1E and count==1 else 1)"
             rm -rf ak3pack && mkdir ak3pack
             cp -r packaging/ak3/. ak3pack/
-            cp -v munch/anykernel.sh ak3pack/anykernel.sh
             cp -v out/arch/arm64/boot/Image ak3pack/Image
             cp -v "$BASE_DTB" ak3pack/dtb
             cp -v dist/dtbo.img ak3pack/dtbo.img
             SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
-            sed -i "s/@VERSION@/6.18.71-Celestine POCOF4 Neutron Hyakei $SHORT_SHA/" ak3pack/anykernel.sh
             ZIP="6.18.71-Celestine-POCOF4-Neutron-$SHORT_SHA.zip"
             (cd ak3pack && zip -r "../dist/$ZIP" .)
             ls -la "dist/$ZIP"
