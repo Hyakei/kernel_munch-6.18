@@ -45,10 +45,13 @@ jobs:
           make O=out gki_defconfig
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
-          printf 'CONFIG_EFI_ARMSTUB_DTB_LOADER=y\nCONFIG_EFIVAR_FS=m\nCONFIG_DMI=y\n' >> out/.config
-          printf '# CONFIG_GKI_HIDDEN_DRM_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_MCP251XFD_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_CRYPTO_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_UFS_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_MMC_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_GPIO_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_X86_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_MTK_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_VIRTUAL_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_HYPERVISOR_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_NET_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_ETHERNET_CONFIGS is not set\n# CONFIG_GKI_HIDDEN_XFRM_OFFLOAD_CONFIGS is not set\n' >> out/.config
           make O=out olddefconfig
-          grep -E 'CONFIG_RUST=|CONFIG_CFI|CONFIG_LTO|CONFIG_KSU=' out/.config || true
+          for k in CONFIG_KSU=y CONFIG_KSU_SUSFS=y CONFIG_EFIVAR_FS=y CONFIG_LTO_NONE=y; do
+            grep -qx "$k" out/.config || { echo "missing $k"; exit 1; }
+          done
+          grep -qx '# CONFIG_CFI is not set' out/.config
+          ! grep -q '^CONFIG_RUST=y' out/.config
+          [ "$(grep -c '^CONFIG_GKI_HIDDEN_.*=y' out/.config)" = 14 ]
           make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image dtbs modules 2>&1 | tee build.log
           make O=out dtbo.img dtb.img 2>&1 | tee -a build.log
           ls -la out/arch/arm64/boot/dtbo.img out/arch/arm64/boot/dtb.img
