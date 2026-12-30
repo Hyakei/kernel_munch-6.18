@@ -530,3 +530,8 @@ CONFIG_NET_SCH_FQ=y
 # off.
 # CONFIG_MQ_IOSCHED_DEADLINE is not set
 # CONFIG_MQ_IOSCHED_KYBER is not set
+
+# Xiaomi HyperOS Millet freezer monitor (cmillet); compiled in but
+# only activates at runtime on the MIUI/HyperOS flash variant
+# (e404_args=dtbo_oem), inert on AOSP/CLO.
+CONFIG_MILLET=y
