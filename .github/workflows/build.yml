@@ -1,0 +1,164 @@
+name: Build Kernel 6.18
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_branch:
+        description: "Branch to build"
+        required: true
+        default: "android17-6.18"
+      ksu:
+        description: "KernelSU-Next in-kernel (off = CONFIG_KSU not set, for boot isolation testing)"
+        required: false
+        default: "on"
+        type: choice
+        options:
+          - "on"
+          - "off"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Clone Kernel Source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.kernel_branch }}
+          submodules: true
+          fetch-depth: 1
+
+      - name: Install Dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            bc \
+            bison \
+            ccache \
+            flex \
+            git \
+            libelf-dev \
+            libssl-dev \
+            lld \
+            python3 \
+            dwarves \
+            gcc-aarch64-linux-gnu \
+            binutils-aarch64-linux-gnu \
+            zip \
+            unzip \
+            zstd
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-6.18-${{ hashFiles('.github/workflows/build.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-${{ github.sha }}
+          restore-keys: |
+            ccache-6.18-${{ hashFiles('.github/workflows/build.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-
+            ccache-6.18-
+
+      - name: Download Neutron Clang
+        run: |
+          wget -O clang.tar.zst \
+            https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst
+          mkdir -p clang
+          tar --zstd -xf clang.tar.zst -C clang
+          CLANG_DIR=$(find $GITHUB_WORKSPACE/clang -type d -name bin | head -1)
+          echo "CLANG_DIR=$CLANG_DIR"
+          echo "$CLANG_DIR" >> $GITHUB_PATH
+          export PATH=$CLANG_DIR:$PATH
+          which clang
+          clang --version | head -1
+          ccache --max-size=4G
+          ccache --zero-stats
+
+      - name: Configure Kernel
+        env:
+          KSU_FEATURE: ${{ github.event.inputs.ksu }}
+        run: |
+          set -e
+          export ARCH=arm64
+          export SUBARCH=arm64
+          make O=out ARCH=arm64 LLVM=1 CLANG_TRIPLE=aarch64-linux-gnu- \
+            CC="ccache clang" HOSTCC="ccache gcc" gki_defconfig
+          scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment arch/arm64/configs/munch-camera.fragment
+          if [ "$KSU_FEATURE" = "off" ]; then
+            printf '# CONFIG_KSU is not set\n' > /tmp/no_ksu.fragment
+            scripts/kconfig/merge_config.sh -m -O out out/.config /tmp/no_ksu.fragment
+          fi
+          make O=out ARCH=arm64 LLVM=1 CLANG_TRIPLE=aarch64-linux-gnu- \
+            CC="ccache clang" HOSTCC="ccache gcc" olddefconfig
+          echo "=== KSU check (ksu=$KSU_FEATURE) ==="
+          if [ "$KSU_FEATURE" = "off" ]; then
+            grep -q '^# CONFIG_KSU is not set$' out/.config || { echo "::error::CONFIG_KSU should be off"; exit 1; }
+          else
+            grep -q '^CONFIG_KSU=y$' out/.config || { echo "::error::CONFIG_KSU is not =y"; exit 1; }
+          fi
+          grep '^CONFIG_KSU' out/.config || true
+
+      - name: Build Kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          # ccache wraps clang and host gcc; the LTO link still runs in full.
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CC="ccache clang" HOSTCC="ccache gcc" -j$(nproc) Image dtbs
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CC="ccache clang" HOSTCC="ccache gcc" dtbo.img dtb.img
+          ccache -s || true
+          test -s out/arch/arm64/boot/Image
+          test -s out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-base.dtb
+          test -s out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-overlay.dtbo
+          test -s out/arch/arm64/boot/dtbo.img
+          test -s out/arch/arm64/boot/dtb.img
+          ls -la out/arch/arm64/boot/dtbo.img out/arch/arm64/boot/dtb.img
+
+      - name: Package Kernel
+        run: |
+          set -e
+          test -s out/arch/arm64/boot/Image
+          test -s out/arch/arm64/boot/dtbo.img
+          BASE_DTB=$(find out/arch/arm64/boot/dts/qcom -name '*munch*base*.dtb' | head -1)
+          test -n "$BASE_DTB"
+          # dtbo.img must contain exactly the munch overlay entry and use the
+          # DT table layout of the known-good dev zip (entries right after the
+          # 32-byte header, data offset 64).
+          python3 -c "import struct,sys; d=open('out/arch/arm64/boot/dtbo.img','rb').read(64); h=struct.unpack('>8I',d[:32]); e=struct.unpack('>8I',d[32:64]); print(f'dtbo.img magic={h[0]:#x} entries={h[4]} total={h[1]} data_offset={e[1]}'); sys.exit(0 if h[0]==0xD7B7AB1E and h[4]==1 and e[1]==64 else 1)"
+          mkdir ak3pack
+          cp -r packaging/ak3/. ak3pack/
+          cp -v out/arch/arm64/boot/Image ak3pack/Image
+          cp -v "$BASE_DTB" ak3pack/dtb
+          cp -v out/arch/arm64/boot/dtbo.img ak3pack/dtbo.img
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          sed -i "s/^kernel.string=.*/kernel.string=Celestine Fork 6.18 for POCO F4 (munch) $SHORT_SHA/" ak3pack/anykernel.sh
+          ZIP_NAME="Celestine-Fork-POCO_F4-6.18-$(date +%y%m%d-%H%M).zip"
+          (cd ak3pack && zip -r9 "../${ZIP_NAME}" .)
+          unzip -l "${ZIP_NAME}"
+          echo "ZIP_NAME=${ZIP_NAME}" >> $GITHUB_ENV
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Celestine-Fork-Kernel-6.18
+          path: Celestine-Fork-POCO_F4-6.18-*.zip
+
+      - name: Upload Debug Symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: Celestine-Fork-Kernel-6.18-debug
+          path: |
+            out/vmlinux
+            out/System.map
+            out/.config
+            out/arch/arm64/boot/Image
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
