@@ -165,8 +165,8 @@ static ssize_t brightness_clone_store(struct device *dev,
 	if (rc)
 		return rc;
 
-	brightness = min(brightness,
-			 c_conn->bl_device->props.max_brightness);
+	brightness = min_t(unsigned int, brightness,
+			   c_conn->bl_device->props.max_brightness);
 	if (brightness == READ_ONCE(c_conn->brightness_clone))
 		return count;
 
