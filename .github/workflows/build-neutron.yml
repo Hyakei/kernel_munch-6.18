@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: true
       - name: Install deps
@@ -15,10 +15,10 @@ jobs:
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3 zip ccache
       - name: Restore ccache
         id: ccache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.ccache
-          key: ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-${{ github.sha }}
+          key: ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}
           restore-keys: |
             ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-
             ccache-neutron06092026-${{ hashFiles('arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-
@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p $HOME/neutron
           curl -fL https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst -o /tmp/neutron.tar.zst
+          echo '531083928c8e37f6b31e324dbfd0b5a8323f989b1c57ff2c1368b889b5b1bd30  /tmp/neutron.tar.zst' | sha256sum -c -
           tar --zstd -xf /tmp/neutron.tar.zst -C $HOME/neutron
           ls $HOME/neutron
           find $HOME/neutron -maxdepth 2 -name clang -type f | head
@@ -56,15 +57,16 @@ jobs:
           make O=out dtbo.img dtb.img 2>&1 | tee -a build.log
           ls -la out/arch/arm64/boot/dtbo.img out/arch/arm64/boot/dtb.img
           ccache --show-stats
+          touch .build-ok
       # Save explicitly with always(): the combined actions/cache post step
       # is skipped when a later step fails (e.g. packing), which left the
       # cache empty after run 52243437181 despite a full compile.
       - name: Save ccache
         if: always() && steps.ccache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.ccache
-          key: ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}-${{ github.sha }}
+          key: ccache-neutron06092026-${{ hashFiles('.github/workflows/build-neutron.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}
       - name: Collect and pack flashable AnyKernel3 zip
         if: always()
         run: |
@@ -75,30 +77,30 @@ jobs:
           find out/arch/arm64/boot/dts/qcom -name '*munch*' \( -name '*.dtb' -o -name '*.dtbo' \) -exec cp -v {} dist/ \; 2>/dev/null || true
           # make dtbo.img packs every board overlay (12 entries); keep it
           # only as proof the target works, never flash it.
-          cp -v out/arch/arm64/boot/dtbo.img dist/dtbo-all-boards.img 2>/dev/null || true
+          mkdir -p dist/diagnostics && cp -v out/arch/arm64/boot/dtbo.img dist/diagnostics/dtbo-all-boards.img 2>/dev/null || true
           # Assemble the flashable zip only from a complete build output set.
           OVERLAY_DTBO=$(find out/arch/arm64/boot/dts/qcom -name '*munch*overlay*.dtbo' | head -1)
-          if [ -f out/arch/arm64/boot/Image ] && [ -n "$OVERLAY_DTBO" ]; then
+          if [ -f .build-ok ] && [ -f out/arch/arm64/boot/Image ] && [ -n "$OVERLAY_DTBO" ]; then
             BASE_DTB=$(find out/arch/arm64/boot/dts/qcom -name '*munch*base*.dtb' | head -1)
             test -n "$BASE_DTB"
-            # Build the munch-only dtbo.img from the single overlay; this is
-            # byte-identical to the proven Beta4 dtbo.img (228737 bytes).
+            # Build the munch-only dtbo.img from the single overlay.
             python3 scripts/mkdtboimg.py create dist/dtbo.img --page_size=4096 "$OVERLAY_DTBO"
             python3 -c "import struct,sys; d=open('dist/dtbo.img','rb').read(32); magic,total,hs,es,count,off,page,ver=struct.unpack('>8I',d); print(f'dtbo.img entries={count} total={total}'); sys.exit(0 if magic==0xD7B7AB1E and count==1 else 1)"
             rm -rf ak3pack && mkdir ak3pack
             cp -r packaging/ak3/. ak3pack/
+            cp -v munch/anykernel.sh ak3pack/anykernel.sh
             cp -v out/arch/arm64/boot/Image ak3pack/Image
             cp -v "$BASE_DTB" ak3pack/dtb
             cp -v dist/dtbo.img ak3pack/dtbo.img
             SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
-            sed -i "s/^kernel.string=.*/kernel.string=6.18.71-Celestine POCOF4 Neutron Hyakei $SHORT_SHA/" ak3pack/anykernel.sh
+            sed -i "s/@VERSION@/6.18.71-Celestine POCOF4 Neutron Hyakei $SHORT_SHA/" ak3pack/anykernel.sh
             ZIP="6.18.71-Celestine-POCOF4-Neutron-$SHORT_SHA.zip"
             (cd ak3pack && zip -r "../dist/$ZIP" .)
             ls -la "dist/$ZIP"
             unzip -l "dist/$ZIP"
           fi
           ls -la dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: munch-6.18-neutron-06092026
