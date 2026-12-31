@@ -953,6 +953,7 @@ int sdx55_mhi_init_mmio(struct mhi_controller *mhi_cntrl)
 		return -EIO;
 
 	MHI_CNTRL_LOG("CHDBOFF:0x%x\n", val);
+	mhi_cntrl->chdb_off = val;
 
 	/* setup wake db */
 	mhi_cntrl->wake_db = base + val + (8 * MHI_DEV_WAKE_DB);
@@ -976,6 +977,7 @@ int sdx55_mhi_init_mmio(struct mhi_controller *mhi_cntrl)
 		return -EIO;
 
 	MHI_CNTRL_LOG("ERDBOFF:0x%x\n", val);
+	mhi_cntrl->erdb_off = val;
 
 	mhi_event = mhi_cntrl->mhi_event;
 	for (i = 0; i < mhi_cntrl->total_ev_rings; i++, val += 8, mhi_event++) {
@@ -2095,3 +2097,22 @@ postcore_initcall(sdx55_mhi_init);
 MODULE_LICENSE("GPL v2");
 MODULE_ALIAS("SDX55_MHI_CORE");
 MODULE_DESCRIPTION("MHI Host Interface");
+
+/* IPA3 MHI Prime: physical doorbell bases (BAR + saved offset). */
+int sdx55_mhi_get_channel_db_base(struct mhi_device *mhi_dev, phys_addr_t *value)
+{
+	if (!mhi_dev || !mhi_dev->mhi_cntrl || !value)
+		return -EINVAL;
+	*value = mhi_dev->mhi_cntrl->base_addr + mhi_dev->mhi_cntrl->chdb_off;
+	return 0;
+}
+EXPORT_SYMBOL(sdx55_mhi_get_channel_db_base);
+
+int sdx55_mhi_get_event_ring_db_base(struct mhi_device *mhi_dev, phys_addr_t *value)
+{
+	if (!mhi_dev || !mhi_dev->mhi_cntrl || !value)
+		return -EINVAL;
+	*value = mhi_dev->mhi_cntrl->base_addr + mhi_dev->mhi_cntrl->erdb_off;
+	return 0;
+}
+EXPORT_SYMBOL(sdx55_mhi_get_event_ring_db_base);

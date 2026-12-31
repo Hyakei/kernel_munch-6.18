@@ -8,7 +8,19 @@
 #include <linux/slab.h>
 #include <linux/device.h>
 #include <linux/module.h>
+#ifdef CONFIG_VENDOR_SDX55
+#include "../../../../../../sdx55/mhi/mhi.h"
+#define mhi_driver_register sdx55_mhi_driver_register
+#define mhi_driver_unregister sdx55_mhi_driver_unregister
+#define mhi_device_configure sdx55_mhi_device_configure
+#define mhi_device_get_sync sdx55_mhi_device_get_sync
+#define mhi_device_put sdx55_mhi_device_put
+#define mhi_prepare_for_transfer sdx55_mhi_prepare_for_transfer
+#define mhi_pause_transfer sdx55_mhi_pause_transfer
+#define mhi_resume_transfer sdx55_mhi_resume_transfer
+#else
 #include <linux/mhi.h>
+#endif
 #include <linux/version.h>
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
 #include <linux/mhi_misc.h>
@@ -3288,13 +3300,12 @@ fail_probe:
 	return -EFAULT;
 }
 
-static int ipa_mpm_remove(struct platform_device *pdev)
+static void ipa_mpm_remove(struct platform_device *pdev)
 {
 	IPA_MPM_FUNC_ENTRY();
 
 	mhi_driver_unregister(&mhi_driver);
 	IPA_MPM_FUNC_EXIT();
-	return 0;
 }
 
 static const struct of_device_id ipa_mpm_dt_match[] = {

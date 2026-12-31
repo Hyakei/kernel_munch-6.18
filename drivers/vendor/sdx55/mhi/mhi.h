@@ -274,6 +274,9 @@ struct mhi_controller {
 	void __iomem *bhi;
 	void __iomem *bhie;
 	void __iomem *wake_db;
+	/* doorbell offsets from regs, saved at init (IPA3 MPM) */
+	u32 chdb_off;
+	u32 erdb_off;
 	void __iomem *tsync_db;
 	void __iomem *bw_scale_db;
 
@@ -683,6 +686,9 @@ int sdx55_mhi_pause_transfer(struct mhi_device *mhi_dev);
  * @mhi_dev: Device associated with the channels
  */
 int sdx55_mhi_resume_transfer(struct mhi_device *mhi_dev);
+
+int sdx55_mhi_get_channel_db_base(struct mhi_device *mhi_dev, phys_addr_t *value);
+int sdx55_mhi_get_event_ring_db_base(struct mhi_device *mhi_dev, phys_addr_t *value);
 
 /**
  * mhi_get_no_free_descriptors - Get transfer ring length

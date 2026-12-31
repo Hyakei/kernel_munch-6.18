@@ -225,12 +225,29 @@ config MSM_VIDC_V4L2
 source "drivers/vendor/sdx55/Kconfig"
 
 config MUNCH_VENDOR_IPA3
-	bool "Qualcomm vendor IPA3/dataipa stack for munch (stage 1: import only)"
-	depends on !QCOM_IPA
+	bool "Qualcomm vendor IPA3/dataipa stack for munch"
+	depends on !QCOM_IPA && QCOM_SCM && QCOM_MDT_LOADER && QCOM_Q6V5_PAS && QCOM_RPROC_COMMON
 	default n
 	help
-	  Vendor dataipa/datarmnet/datarmnet-ext imported dead at CodeLinaro
-	  r46 pins (see drivers/vendor/dataipa). Not ported to 6.18 yet;
-	  enabling this does not build until the API port lands. Leave N.
+	  Vendor dataipa imported at CodeLinaro r46 pin c19691b4, stage 2B
+	  API port. Built-in only, default off; mainline RMNET stays the
+	  live data path until a later stage hands IP_HW0 to IPA.
+
+config MUNCH_VENDOR_IPA3_MPM
+	bool "IPA3 MHI Prime manager (ipa_mpm) for SDX55M"
+	depends on MUNCH_VENDOR_IPA3 && VENDOR_SDX55
+	default n
+	help
+	  ipa_mpm.c behind its own sub-config; needs the sdx55 doorbell
+	  getters. Leave N until the DTS/probe stage.
+
+config MUNCH_VENDOR_DATARMNET
+	bool "Qualcomm vendor datarmnet stack for munch"
+	depends on !RMNET
+	default n
+	help
+	  datarmnet/datarmnet-ext imported dead at r46 pins. Conflicts
+	  symbol-for-symbol with mainline RMNET (kind="rmnet"), so it can
+	  only build with mainline RMNET off. Not wired yet; leave N.
 
 endmenu
