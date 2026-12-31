@@ -13,3 +13,4 @@ subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/gsi
 subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/ipa/ipa_v3/ipahal
 subdir-ccflags-y += -Wno-error=missing-prototypes -Wno-error=strict-prototypes
 subdir-ccflags-y += -Wno-error=format -Wno-error=implicit-fallthrough -Wno-error=undef
+subdir-ccflags-y += -I$(srctree)
