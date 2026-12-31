@@ -12,3 +12,4 @@ subdir-ccflags-$(CONFIG_MUNCH_VENDOR_IPA3_MPM) += -DCONFIG_IPA3_MHI_PRIME_MANAGE
 subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/gsi/gsihal
 subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/ipa/ipa_v3/ipahal
 subdir-ccflags-y += -Wno-error=missing-prototypes -Wno-error=strict-prototypes
+subdir-ccflags-y += -Wno-error=format -Wno-error=implicit-fallthrough -Wno-error=undef

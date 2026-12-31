@@ -63,3 +63,4 @@ jobs:
             out/.config
 # retrigger: Kbuild shadowing fix
 # retrigger: include/Werror/Makefile chain fix
+# retrigger: trace path + Werror demotions
