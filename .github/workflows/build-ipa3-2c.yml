@@ -1,0 +1,59 @@
+name: IPA3 stage2C compile-only
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        options: [off, core, core-mpm]
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {submodules: true}
+      - name: deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3 ccache
+      - name: Neutron Clang 06092026
+        run: |
+          mkdir -p $HOME/neutron
+          curl -fL https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst -o /tmp/neutron.tar.zst
+          echo '531083928c8e37f6b31e324dbfd0b5a8323f989b1c57ff2c1368b889b5b1bd30  /tmp/neutron.tar.zst' | sha256sum -c -
+          tar --zstd -xf /tmp/neutron.tar.zst -C $HOME/neutron
+      - name: compile-only ${{ inputs.profile }}
+        run: |
+          set -o pipefail
+          CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
+          export PATH="$(dirname $CLANG_BIN):$PATH"
+          clang --version; ld.lld --version
+          export ARCH=arm64 LLVM=1 LLVM_IAS=1 CCACHE_DIR="$HOME/.ccache"
+          ccache --max-size=4G
+          make O=out gki_defconfig
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
+          case "${{ inputs.profile }}" in
+            off) printf '# CONFIG_MUNCH_VENDOR_IPA3 is not set\n' > /tmp/ipa3.fragment;;
+            core) printf 'CONFIG_MUNCH_VENDOR_IPA3=y\n# CONFIG_MUNCH_VENDOR_IPA3_MPM is not set\n# CONFIG_MUNCH_VENDOR_DATARMNET is not set\n' > /tmp/ipa3.fragment;;
+            core-mpm) printf 'CONFIG_MUNCH_VENDOR_IPA3=y\nCONFIG_MUNCH_VENDOR_IPA3_MPM=y\n# CONFIG_MUNCH_VENDOR_DATARMNET is not set\n' > /tmp/ipa3.fragment;;
+          esac
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config /tmp/ipa3.fragment
+          make O=out olddefconfig
+          grep -E 'CONFIG_MUNCH_VENDOR_IPA3|CONFIG_QCOM_IPA|CONFIG_QCOM_RPROC_COMMON|CONFIG_RMNET=|CONFIG_VENDOR_SDX55' out/.config || true
+          if [ "${{ inputs.profile }}" != off ]; then
+            grep -qx 'CONFIG_MUNCH_VENDOR_IPA3=y' out/.config
+            grep -qx '# CONFIG_QCOM_IPA is not set' out/.config
+            grep -qx 'CONFIG_QCOM_RPROC_COMMON=y' out/.config
+            grep -qx 'CONFIG_RMNET=y' out/.config
+          fi
+          if [ "${{ inputs.profile }}" = core-mpm ]; then grep -qx 'CONFIG_MUNCH_VENDOR_IPA3_MPM=y' out/.config; fi
+          make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image modules 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipa3-2c-${{ inputs.profile }}
+          path: |
+            build.log
+            out/.config

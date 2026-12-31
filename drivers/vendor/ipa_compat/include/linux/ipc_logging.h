@@ -8,7 +8,8 @@ static inline void *ipc_log_context_create(int max_num_pages, const char *mod_na
 					   uint32_t user_version)
 {
 	(void)max_num_pages; (void)mod_name; (void)user_version;
-	return (void *)1; /* non-NULL dummy: callers only test truthiness */
+	static unsigned char dummy_ctx;
+	return &dummy_ctx; /* non-NULL dummy: callers only test truthiness */
 }
 static inline void ipc_log_context_destroy(void *ilctxt) { (void)ilctxt; }
 static inline void ipc_log_string(void *ilctxt, const char *fmt, ...)
