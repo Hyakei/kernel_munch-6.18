@@ -13,6 +13,7 @@
 #include <linux/platform_device.h>
 #include <linux/delay.h>
 #include <linux/msi.h>
+#include <linux/msi_api.h>
 #include <linux/smp.h>
 #include "gsi.h"
 #include "gsi_emulation.h"
@@ -1344,7 +1345,7 @@ static void __gsi_msi_write_msg(struct msi_desc *desc, struct msi_msg *msg)
 	if (IS_ERR_OR_NULL(desc) || IS_ERR_OR_NULL(msg) || IS_ERR_OR_NULL(gsi_ctx))
 		BUG();
 
-	msi = desc->platform.msi_index;
+	msi = desc->msi_index;
 
 	/* MSI should be valid and unallocated */
 	if ((msi >= gsi_ctx->msi.num) || (test_bit(msi, gsi_ctx->msi.allocated)))
@@ -1405,7 +1406,7 @@ static int __gsi_allocate_msis(void)
 
 	/* Allocate all MSIs */
 	GSIDBG("gsi_ctx->dev = %lu, gsi_ctx->msi.num = %d", gsi_ctx->dev, gsi_ctx->msi.num);
-	result = platform_msi_domain_alloc_irqs(gsi_ctx->dev, gsi_ctx->msi.num,
+	result = platform_device_msi_init_and_alloc_irqs(gsi_ctx->dev, gsi_ctx->msi.num,
 			__gsi_msi_write_msg);
 	if (result) {
 		GSIERR("error allocating platform MSIs - %d\n", result);
@@ -1416,8 +1417,7 @@ static int __gsi_allocate_msis(void)
 	/* Loop through the allocated MSIs and save the info, then
 	 * request the IRQ.
 	 */
-	for_each_msi_entry(desc, gsi_ctx->dev) {
-		unsigned long msi = desc->platform.msi_index;
+	for (unsigned long msi = 0; msi < gsi_ctx->msi.num; msi++) {
 
 		/* Ensure a valid index */
 		if (msi >= gsi_ctx->msi.num) {
@@ -1427,8 +1427,8 @@ static int __gsi_allocate_msis(void)
 		}
 
 		/* Save IRQ */
-		gsi_ctx->msi.irq[msi] = desc->irq;
-		GSIDBG("desc->irq =%d\n", desc->irq);
+		gsi_ctx->msi.irq[msi] = msi_get_virq(gsi_ctx->dev, msi);
+		GSIDBG("msi irq =%d\n", gsi_ctx->msi.irq[msi]);
 
 		/* Request the IRQ */
 		if (__gsi_request_msi_irq(msi)) {
@@ -1444,7 +1444,7 @@ static int __gsi_allocate_msis(void)
 
 err_free_msis:
 	size = sizeof(unsigned long) * BITS_TO_LONGS(gsi_ctx->msi.num);
-	platform_msi_domain_free_irqs(gsi_ctx->dev);
+	platform_device_msi_free_irqs_all(gsi_ctx->dev);
 	memset(gsi_ctx->msi.allocated, 0, size);
 
 	return result;
@@ -1743,7 +1743,7 @@ err_free_msis:
 	if (gsi_ctx->msi.num) {
 		size_t size =
 			sizeof(unsigned long) * BITS_TO_LONGS(gsi_ctx->msi.num);
-		platform_msi_domain_free_irqs(gsi_ctx->dev);
+		platform_device_msi_free_irqs_all(gsi_ctx->dev);
 		memset(gsi_ctx->msi.allocated, 0, size);
 	}
 
@@ -1851,7 +1851,7 @@ int gsi_deregister_device(unsigned long dev_hdl, bool force)
 	__gsi_config_gen_irq(gsi_ctx->per.ee, ~0, 0);
 
 	if (gsi_ctx->msi.num)
-		platform_msi_domain_free_irqs(gsi_ctx->dev);
+		platform_device_msi_free_irqs_all(gsi_ctx->dev);
 
 	devm_free_irq(gsi_ctx->dev, gsi_ctx->per.irq, gsi_ctx);
 	gsihal_destroy();
