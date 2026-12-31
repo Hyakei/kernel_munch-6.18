@@ -224,4 +224,13 @@ config MSM_VIDC_V4L2
 
 source "drivers/vendor/sdx55/Kconfig"
 
+config MUNCH_VENDOR_IPA3
+	bool "Qualcomm vendor IPA3/dataipa stack for munch (stage 1: import only)"
+	depends on !QCOM_IPA
+	default n
+	help
+	  Vendor dataipa/datarmnet/datarmnet-ext imported dead at CodeLinaro
+	  r46 pins (see drivers/vendor/dataipa). Not ported to 6.18 yet;
+	  enabling this does not build until the API port lands. Leave N.
+
 endmenu
