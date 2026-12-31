@@ -7,6 +7,8 @@ subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/ipa
 subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/ipa/ipa_v3
 subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/gsi
 subdir-ccflags-y += -DCONFIG_IPA3 -DCONFIG_GSI -DCONFIG_RMNET_IPA3
-obj-$(CONFIG_MUNCH_VENDOR_IPA3) += drivers/platform/msm/gsi/
-obj-$(CONFIG_MUNCH_VENDOR_IPA3) += drivers/platform/msm/ipa/
+obj-y += drivers/
 subdir-ccflags-$(CONFIG_MUNCH_VENDOR_IPA3_MPM) += -DCONFIG_IPA3_MHI_PRIME_MANAGER=1
+subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/gsi/gsihal
+subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/ipa/ipa_v3/ipahal
+subdir-ccflags-y += -Wno-error=missing-prototypes -Wno-error=strict-prototypes

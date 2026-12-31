@@ -1,13 +1,3 @@
-ifeq ($(KP_MODULE_ROOT),)
-KP_MODULE_ROOT=$(KERNEL_SRC)/$(M)
-endif
-
-KBUILD_OPTIONS+=KBUILD_DTC_INCLUDE=$(KP_MODULE_ROOT)
-
-all: modules # dtbs
-
-clean:
-	$(MAKE) -C $(KERNEL_SRC) M=$(M) clean
-
-%:
-	$(MAKE) -C $(KERNEL_SRC) M=$(M) $@ $(KBUILD_OPTIONS)
+# SPDX-License-Identifier: GPL-2.0-only
+# Built-in only; gated by CONFIG_MUNCH_VENDOR_IPA3 in drivers/vendor/Makefile.
+obj-y += gsi/ ipa/
