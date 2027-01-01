@@ -11,7 +11,7 @@
  * wrappers then fail with -ENODEV/false, matching downstream
  * behaviour before client registration.
  */
-#include <linux/barrier.h>
+#include <asm/barrier.h>
 #include <linux/errno.h>
 #include <linux/export.h>
 #include <linux/list.h>
