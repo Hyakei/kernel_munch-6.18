@@ -18,6 +18,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3 ccache
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.ccache
+          key: ccache-ipa3-2c-${{ matrix.profile }}-neutron06092026-${{ hashFiles('.github/workflows/build-ipa3-2c.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}
+          restore-keys: |
+            ccache-ipa3-2c-${{ matrix.profile }}-neutron06092026-
+            ccache-neutron06092026-
       - name: Neutron Clang 06092026
         run: |
           mkdir -p $HOME/neutron
@@ -32,6 +41,8 @@ jobs:
           clang --version; ld.lld --version
           export ARCH=arm64 LLVM=1 LLVM_IAS=1 CCACHE_DIR="$HOME/.ccache"
           ccache --max-size=4G
+          ccache --zero-stats
+          trap 'ccache --show-stats || true' EXIT
           make O=out gki_defconfig
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
@@ -54,6 +65,15 @@ jobs:
             make O=out -j1 CC="ccache clang" HOSTCC="ccache gcc" drivers/vendor/dataipa/built-in.a 2>&1 | tee build.log
           fi
           make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image modules 2>&1 | tee -a build.log
+      # Save explicitly with always() (same pattern as build-neutron.yml):
+      # the combined actions/cache post step is skipped when a later step
+      # fails, which would leave the per-profile cache empty.
+      - name: Save ccache
+        if: always() && steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.ccache
+          key: ccache-ipa3-2c-${{ matrix.profile }}-neutron06092026-${{ hashFiles('.github/workflows/build-ipa3-2c.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
