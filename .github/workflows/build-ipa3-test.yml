@@ -53,7 +53,7 @@ jobs:
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
           ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
           # core profile fragment, inline, identical to build-ipa3-2c.yml
-          printf 'CONFIG_MUNCH_VENDOR_IPA3=y\n# CONFIG_MUNCH_VENDOR_IPA3_MPM is not set\n# CONFIG_MUNCH_VENDOR_DATARMNET is not set\n' > /tmp/ipa3.fragment
+          printf 'CONFIG_MUNCH_VENDOR_IPA3=y\n# CONFIG_MUNCH_VENDOR_IPA3_MPM is not set\n# CONFIG_MUNCH_VENDOR_DATARMNET is not set\nCONFIG_LOG_BUF_SHIFT=20\n' > /tmp/ipa3.fragment
           ./scripts/kconfig/merge_config.sh -m -O out out/.config /tmp/ipa3.fragment
           make O=out olddefconfig
           echo "=== KCONFIG ASSERTS ==="
@@ -81,6 +81,8 @@ jobs:
           assert_y PSTORE_CONSOLE
           assert_y PSTORE_PMSG
           assert_y PSTORE_RAM
+          if grep -qx 'CONFIG_LOG_BUF_SHIFT=20' out/.config; then echo 'ASSERT OK CONFIG_LOG_BUF_SHIFT=20'; else echo 'ASSERT FAIL CONFIG_LOG_BUF_SHIFT=20 missing'; grep -E '^#? ?CONFIG_LOG_BUF_SHIFT[= ]' out/.config || echo '(absent)'; exit 1; fi
+          grep -E '^CONFIG_LOG_BUF_SHIFT=' out/.config
           echo "=== PAGE_SIZE ==="; grep -E 'CONFIG_ARM64_(4K|16K|64K)_PAGES|CONFIG_PAGE_SIZE' out/.config || true
           make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image dtbs modules 2>&1 | tee build.log
           echo "=== WARNING COUNTS ==="
