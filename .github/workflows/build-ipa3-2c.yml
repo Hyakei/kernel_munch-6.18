@@ -51,7 +51,7 @@ jobs:
           fi
           if [ "${{ matrix.profile }}" = core-mpm ]; then grep -qx 'CONFIG_MUNCH_VENDOR_IPA3_MPM=y' out/.config; fi
           if [ "${{ matrix.profile }}" != off ]; then
-            make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" drivers/vendor/dataipa/built-in.a 2>&1 | tee build.log
+            make O=out -j1 CC="ccache clang" HOSTCC="ccache gcc" drivers/vendor/dataipa/built-in.a 2>&1 | tee build.log
           fi
           make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image modules 2>&1 | tee -a build.log
       - uses: actions/upload-artifact@v4
@@ -74,3 +74,4 @@ jobs:
 # retrigger: fortify hdl
 # retrigger: regdump defines
 # retrigger: drop regdump, unsafe_memcpy
+# retrigger: -j1 dataipa
