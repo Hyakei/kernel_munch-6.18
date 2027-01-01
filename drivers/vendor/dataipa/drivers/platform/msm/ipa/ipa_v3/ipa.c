@@ -8191,11 +8191,18 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 		goto fail_register_device;
 	}
 	IPADBG("IPA gsi is registered\n");
+	pr_err("ipa-bisect-F: gsi_props.ver=%d (GSI_VER_2_2=%d)\n",
+		gsi_props.ver, GSI_VER_2_2);
+	msleep(50);
 	/* GSI 2.2 requires to allocate all EE GSI channel
 	 * during device bootup.
 	 */
 	if (gsi_props.ver == GSI_VER_2_2) {
+		pr_err("ipa-bisect-F: enter alloc_gsi_channel\n");
+		msleep(50);
 		result = ipa3_alloc_gsi_channel();
+		pr_err("ipa-bisect-F: alloc_gsi_channel ret=%d\n", result);
+		msleep(50);
 		if (result) {
 			IPAERR("Failed to alloc the GSI channels\n");
 			result = -ENODEV;
@@ -8204,8 +8211,11 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 	}
 
 	/* setup the AP-IPA pipes */
+	pr_err("ipa-bisect-F: enter setup_apps_pipes\n");
+	msleep(50);
 	result = ipa3_setup_apps_pipes();
-	pr_err("ipa-bisect-E: setup_apps_pipes ret=%d\n", result);
+	pr_err("ipa-bisect-F: setup_apps_pipes ret=%d\n", result);
+	msleep(50);
 	if (result) {
 		IPAERR(":failed to setup IPA-Apps pipes\n");
 		result = -ENODEV;
@@ -8215,8 +8225,11 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 
 	if (ipa3_ctx->use_ipa_teth_bridge) {
 		/* Initialize the tethering bridge driver */
+		pr_err("ipa-bisect-F: enter teth_bridge\n");
+		msleep(50);
 		result = ipa3_teth_bridge_driver_init();
-		pr_err("ipa-bisect-E: teth_bridge ret=%d\n", result);
+		pr_err("ipa-bisect-F: teth_bridge ret=%d\n", result);
+		msleep(50);
 		if (result) {
 			IPAERR(":teth_bridge init failed (%d)\n", -result);
 			result = -ENODEV;
@@ -8225,33 +8238,50 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 		IPADBG("teth_bridge initialized");
 	}
 
+	pr_err("ipa-bisect-F: enter uc_interface\n");
+	msleep(50);
 	result = ipa3_uc_interface_init();
-	pr_err("ipa-bisect-E: uc_interface ret=%d\n", result);
+	pr_err("ipa-bisect-F: uc_interface ret=%d\n", result);
+	msleep(50);
 	if (result)
 		IPAERR(":ipa Uc interface init failed (%d)\n", -result);
 	else
 		IPADBG(":ipa Uc interface init ok\n");
 	uc_hdlrs.ipa_uc_loaded_hdlr = ipa3_uc_is_loaded;
 	uc_hdlrs.ipa_uc_holb_enabled_hdlr = ipa3_uc_holb_client_handler;
+	pr_err("ipa-bisect-F: enter uc_register_handlers\n");
+	msleep(50);
 	ipa3_uc_register_handlers(IPA_HW_FEATURE_COMMON, &uc_hdlrs);
+	pr_err("ipa-bisect-F: after uc_register_handlers\n");
+	msleep(50);
 
 	if (ipa3_ctx->use_tput_est_ep) {
+		pr_err("ipa-bisect-F: enter setup_tput_pipe\n");
+		msleep(50);
 		result = ipa3_setup_tput_pipe();
+		pr_err("ipa-bisect-F: setup_tput_pipe ret=%d\n", result);
+		msleep(50);
 		if (result)
 			IPAERR(":Failed configuring throughput moniter ep\n");
 		else
 			IPADBG(":Throughput moniter ep configured\n");
 	}
 
+	pr_err("ipa-bisect-F: enter wdi\n");
+	msleep(50);
 	result = ipa3_wdi_init();
-	pr_err("ipa-bisect-E: wdi ret=%d\n", result);
+	pr_err("ipa-bisect-F: wdi ret=%d\n", result);
+	msleep(50);
 	if (result)
 		IPAERR(":wdi init failed (%d)\n", -result);
 	else
 		IPADBG(":wdi init ok\n");
 
+	pr_err("ipa-bisect-F: enter wigig\n");
+	msleep(50);
 	result = ipa3_wigig_init_i();
-	pr_err("ipa-bisect-E: wigig ret=%d\n", result);
+	pr_err("ipa-bisect-F: wigig ret=%d\n", result);
+	msleep(50);
 	if (result)
 		IPAERR(":wigig init failed (%d)\n", -result);
 	else
