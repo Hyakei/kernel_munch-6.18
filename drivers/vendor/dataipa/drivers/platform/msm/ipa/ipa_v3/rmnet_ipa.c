@@ -1042,7 +1042,7 @@ static int ipa3_wwan_add_ul_flt_rule_to_ipa(void)
 		memcpy(&(flt_rule_entry.rule.eq_attrib),
 			&ipa3_qmi_ctx->q6_ul_filter_rule[i].eq_attrib,
 			sizeof(struct ipa_ipfltri_rule_eq));
-		memcpy(param->rules, &flt_rule_entry,
+		memcpy((void *)param->rules, &flt_rule_entry,
 			sizeof(struct ipa_flt_rule_add));
 		if (ipa3_add_flt_rule((struct ipa_ioc_add_flt_rule *)param)) {
 			retval = -EFAULT;

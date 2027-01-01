@@ -70,3 +70,4 @@ jobs:
 # retrigger: vmalloc include
 # retrigger: vmalloc include v2
 # retrigger: rmnet_ipa FNR guard
+# retrigger: fortify flexible array
