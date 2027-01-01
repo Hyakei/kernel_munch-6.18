@@ -65,9 +65,36 @@ jobs:
             make O=out -j1 CC="ccache clang" HOSTCC="ccache gcc" drivers/vendor/dataipa/built-in.a 2>&1 | tee build.log
           fi
           make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image modules 2>&1 | tee -a build.log
+          echo "=== PAGE_SIZE ==="; grep -E 'CONFIG_ARM64_(4K|16K|64K)_PAGES|CONFIG_PAGE_SIZE' out/.config || true
+          echo "=== WARNING COUNTS ==="
+          echo "Wformat=$(grep -c -- '-Wformat' build.log || true) Wformat-insufficient=$(grep -c 'format-insufficient-args' build.log || true) Wformat-extra=$(grep -c 'format-extra-args' build.log || true) errors=$(grep -c 'error:' build.log || true) warnings=$(grep -c 'warning:' build.log || true)"
+          grep -- '-Wformat' build.log | sort -u | head -n 30 || true
       # Save explicitly with always() (same pattern as build-neutron.yml):
       # the combined actions/cache post step is skipped when a later step
       # fails, which would leave the per-profile cache empty.
+      - name: dtbs + fdtoverlay validate (Stage 3B)
+        if: always()
+        run: |
+          set -o pipefail
+          CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
+          export PATH="$(dirname $CLANG_BIN):$PATH"
+          export ARCH=arm64 LLVM=1 LLVM_IAS=1
+          make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" dtbs 2>&1 | tee dtbs.log
+          echo "=== DTC WARNINGS (ipa/msm_gsi) ==="
+          grep -iE 'warning|error' dtbs.log | grep -iE 'ipa|msm_gsi|munch-ipa' || echo "none"
+          echo "=== DTC WARNINGS ALL ==="
+          grep -iE 'warning:|error:' dtbs.log | sort | uniq -c | head -n 50 || echo "none"
+          BASE=out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-base.dtb
+          OV=out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-overlay.dtbo
+          ls -l $BASE $OV
+          fdtoverlay -i $BASE -o /tmp/munch-merged.dtb $OV && echo "fdtoverlay OK"
+          dtc -I dtb -O dts -o merged.dts /tmp/munch-merged.dtb 2>dtc-decompile.log || true
+          cat dtc-decompile.log || true
+          echo "=== MERGED msm_gsi ==="; grep -n -A3 'qcom,msm_gsi' merged.dts || echo MISSING
+          echo "=== MERGED ipa node ==="; grep -n -A70 'qcom,ipa@1e00000' merged.dts || echo MISSING
+          echo "=== PHANDLE CHECKS ==="
+          grep -E 'memory-regions|iommus|interconnects =' merged.dts | head -n 20
+          if grep -qE '<&|__fixups__|__symbols__' merged.dts; then echo "unresolved phandle markers present (check)"; else echo "no unresolved phandle markers"; fi
       - name: Save ccache
         if: always() && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -80,6 +107,8 @@ jobs:
           name: ipa3-2c-${{ matrix.profile }}
           path: |
             build.log
+            dtbs.log
+            merged.dts
             out/.config
 # retrigger: Kbuild shadowing fix
 # retrigger: include/Werror/Makefile chain fix
@@ -103,3 +132,4 @@ jobs:
 # retrigger: fmwk
 # retrigger: regdump guards
 # retrigger: fmwk fix
+# retrigger: stage3b dtbs fdtoverlay
