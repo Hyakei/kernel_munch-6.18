@@ -1,0 +1,150 @@
+name: IPA3 test packaging (core, dispatch only)
+# Stage 4B: isolated test packaging for vendor IPA3 core profile.
+# workflow_dispatch ONLY - never push-triggered. Does not touch
+# munch.fragment; the core fragment is merged inline exactly like
+# build-ipa3-2c.yml profile=core.
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: true
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3 zip ccache
+      - name: Restore ccache (core profile cache, restore-only)
+        id: ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.ccache
+          key: ccache-ipa3-2c-core-neutron06092026-${{ hashFiles('.github/workflows/build-ipa3-2c.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}
+          restore-keys: |
+            ccache-ipa3-2c-core-neutron06092026-
+            ccache-neutron06092026-
+      - name: Neutron Clang 06092026
+        run: |
+          mkdir -p $HOME/neutron
+          curl -fL https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst -o /tmp/neutron.tar.zst
+          echo '531083928c8e37f6b31e324dbfd0b5a8323f989b1c57ff2c1368b889b5b1bd30  /tmp/neutron.tar.zst' | sha256sum -c -
+          tar --zstd -xf /tmp/neutron.tar.zst -C $HOME/neutron
+      - name: Build core (IPA3=y MPM=n) Image dtbs modules
+        run: |
+          set -eo pipefail
+          CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
+          export PATH="$(dirname $CLANG_BIN):$PATH"
+          clang --version; ld.lld --version
+          export ARCH=arm64 LLVM=1 LLVM_IAS=1
+          export CCACHE_DIR="$HOME/.ccache"
+          ccache --max-size=4G
+          ccache --zero-stats
+          trap 'ccache --show-stats || true' EXIT
+          make O=out gki_defconfig
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
+          # core profile fragment, inline, identical to build-ipa3-2c.yml
+          printf 'CONFIG_MUNCH_VENDOR_IPA3=y\n# CONFIG_MUNCH_VENDOR_IPA3_MPM is not set\n# CONFIG_MUNCH_VENDOR_DATARMNET is not set\n' > /tmp/ipa3.fragment
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config /tmp/ipa3.fragment
+          make O=out olddefconfig
+          echo "=== KCONFIG ASSERTS ==="
+          assert_y() {
+            if grep -qx "CONFIG_$1=y" out/.config; then echo "ASSERT OK CONFIG_$1=y";
+            else echo "ASSERT FAIL CONFIG_$1=y missing"; grep -E "^#? ?CONFIG_$1[= ]" out/.config || echo "(absent)"; exit 1; fi
+          }
+          assert_n() {
+            if grep -qx "# CONFIG_$1 is not set" out/.config; then echo "ASSERT OK CONFIG_$1 not set";
+            else echo "ASSERT FAIL CONFIG_$1 should be not set"; grep -E "^#? ?CONFIG_$1[= ]" out/.config || echo "(absent)"; exit 1; fi
+          }
+          assert_y MUNCH_VENDOR_IPA3
+          assert_n MUNCH_VENDOR_IPA3_MPM
+          assert_n QCOM_IPA
+          assert_y RMNET
+          assert_y QCOM_MDT_LOADER
+          assert_y QCOM_Q6V5_PAS
+          assert_y QCOM_SCM
+          assert_y INTERCONNECT_QCOM_SM8250
+          assert_y ARM_SMMU
+          assert_y FW_LOADER
+          assert_y FW_LOADER_USER_HELPER
+          assert_y FW_LOADER_USER_HELPER_FALLBACK
+          assert_y PSTORE
+          assert_y PSTORE_CONSOLE
+          assert_y PSTORE_PMSG
+          assert_y PSTORE_RAM
+          echo "=== PAGE_SIZE ==="; grep -E 'CONFIG_ARM64_(4K|16K|64K)_PAGES|CONFIG_PAGE_SIZE' out/.config || true
+          make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image dtbs modules 2>&1 | tee build.log
+          echo "=== WARNING COUNTS ==="
+          echo "Wformat=$(grep -c -- '-Wformat' build.log || true) Wformat-insufficient=$(grep -c 'format-insufficient-args' build.log || true) Wformat-extra=$(grep -c 'format-extra-args' build.log || true) errors=$(grep -c 'error:' build.log || true) warnings=$(grep -c 'warning:' build.log || true)"
+          ccache --show-stats
+          touch .build-ok
+      - name: Validate dtbo + pack AnyKernel3 zip
+        run: |
+          set -eo pipefail
+          test -f .build-ok
+          BASE=out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-base.dtb
+          OV=out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-overlay.dtbo
+          ls -l out/arch/arm64/boot/Image $BASE $OV
+          mkdir -p dist
+          # munch-only dtbo.img from the single overlay
+          python3 scripts/mkdtboimg.py create dist/dtbo.img --page_size=4096 "$OV"
+          python3 -c "import struct,sys; d=open('dist/dtbo.img','rb').read(32); magic,total,hs,es,count,off,page,ver=struct.unpack('>8I',d); print(f'dtbo.img magic=0x{magic:08X} entries={count} total={total} page={page}'); sys.exit(0 if magic==0xD7B7AB1E and count==1 else 1)"
+          echo "ASSERT OK dtbo magic 0xD7B7AB1E count=1"
+          fdtoverlay -i $BASE -o /tmp/munch-merged.dtb $OV && echo "fdtoverlay OK"
+          dtc -q -I dtb -O dts -o merged.dts /tmp/munch-merged.dtb
+          for s in 'qcom,ipa@1e00000' 'qcom,msm_gsi' 'qcom,no-vote' 'qcom,turbo'; do
+            if grep -q "$s" merged.dts; then echo "ASSERT OK merged.dts has $s";
+            else echo "ASSERT FAIL merged.dts missing $s"; exit 1; fi
+          done
+          echo "=== MERGED IPA NODE ==="
+          grep -n -A70 'qcom,ipa@1e00000' merged.dts | head -n 80
+          echo "=== BASE DTB IDENTITY vs main (android17-6.18) ==="
+          sha256sum $BASE
+          dtc -q -I dtb -O dts -o /tmp/base.dts $BASE && sha256sum /tmp/base.dts
+          git fetch --depth=1 origin android17-6.18
+          echo "--- diff stat base-dtb sources: main(FETCH_HEAD) -> HEAD ---"
+          git diff --stat FETCH_HEAD HEAD -- \
+            arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-base.dts \
+            arch/arm64/boot/dts/qcom/sm8250.dtsi \
+            arch/arm64/boot/dts/qcom/pm8150.dtsi \
+            arch/arm64/boot/dts/qcom/pm8150b.dtsi \
+            arch/arm64/boot/dts/qcom/pm8150l.dtsi || true
+          echo "--- diff stat overlay sources (expected: munch-ipa include) ---"
+          git diff --stat FETCH_HEAD HEAD -- \
+            arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-overlay.dtso \
+            arch/arm64/boot/dts/qcom/munch-ipa.dtsi || true
+          # Pack AnyKernel3, same structure as build-neutron.yml:
+          # Image (boot), dtb = base dtb (vendor_boot), dtbo.img = munch-only.
+          # packaging/ak3/anykernel.sh already has do.modules=0 and
+          # flash_generic dtbo (dtbo_def/dtbo_oem only select e404_args).
+          grep -qx 'do.modules=0' packaging/ak3/anykernel.sh && echo "ASSERT OK do.modules=0"
+          rm -rf ak3pack && mkdir ak3pack
+          cp -r packaging/ak3/. ak3pack/
+          cp -v out/arch/arm64/boot/Image ak3pack/Image
+          cp -v $BASE ak3pack/dtb
+          cp -v dist/dtbo.img ak3pack/dtbo.img
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          ZIP="6.18.71-Celestine-POCOF4-IPA3TEST-core-$SHORT_SHA.zip"
+          (cd ak3pack && zip -r "../dist/$ZIP" .)
+          ls -la "dist/$ZIP"
+          unzip -l "dist/$ZIP"
+          cp -v out/.config dist/.config
+          cp -v merged.dts dist/merged.dts
+          cp -v build.log dist/build.log
+          (cd dist && sha256sum "$ZIP" .config merged.dts build.log dtbo.img | tee sha256sum.txt)
+          ls -la dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: ipa3-test-core
+          include-hidden-files: true
+          path: |
+            dist/6.18.71-Celestine-POCOF4-IPA3TEST-core-*.zip
+            dist/.config
+            dist/merged.dts
+            dist/build.log
+            dist/sha256sum.txt
+            dist/dtbo.img
