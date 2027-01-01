@@ -14,3 +14,4 @@ subdir-ccflags-y += -I$(srctree)/drivers/vendor/dataipa/drivers/platform/msm/ipa
 subdir-ccflags-y += -Wno-error=missing-prototypes -Wno-error=strict-prototypes
 subdir-ccflags-y += -Wno-error=format -Wno-error=implicit-fallthrough -Wno-error=undef
 subdir-ccflags-y += -I$(srctree)
+subdir-ccflags-y += -DCONFIG_IPA3_REGDUMP -DCONFIG_IPA3_REGDUMP_IPA_4_5

@@ -72,3 +72,4 @@ jobs:
 # retrigger: rmnet_ipa FNR guard
 # retrigger: fortify flexible array
 # retrigger: fortify hdl
+# retrigger: regdump defines
