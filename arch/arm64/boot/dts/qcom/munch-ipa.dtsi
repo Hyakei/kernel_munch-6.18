@@ -21,6 +21,12 @@
 			     <GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "ipa-irq", "gsi-irq";
 
+		/* Bisect B4: 4.19 IPA_CORE bus path has no 6.18 endpoint;
+		 * IP0 migrated to RPMh clock. No bw-vote, else dataipa
+		 * skips clk_get("core_clk") and MMIO is unclocked. */
+		clocks = <&rpmhcc RPMH_IPA_CLK>;
+		clock-names = "core_clk";
+
 		/* Index-aligned; memory names reversed vs intuition (4.19) */
 		firmware-names = "ipa_fws", "ipa_uc";
 		memory-regions = <&ipa_gsi_mem>, <&ipa_fw_mem>;
@@ -35,7 +41,6 @@
 		qcom,modem-cfg-emb-pipe-flt;
 		qcom,ipa-wdi3-over-gsi;
 		qcom,arm-smmu;
-		qcom,bandwidth-vote-for-ipa;
 		qcom,use-64-bit-dma-mask;
 		qcom,ipa-endp-delay-wa;
 		/* Code-derived, not 4.19: 3 CBs, else fw loader never triggers */
