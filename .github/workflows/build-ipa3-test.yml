@@ -157,3 +157,4 @@ jobs:
             dist/build.log
             dist/sha256sum.txt
             dist/dtbo.img
+# bisect B2 trigger
