@@ -549,21 +549,7 @@ int ipa_disconnect_wdi_pipe(u32 clnt_hdl)
 }
 EXPORT_SYMBOL(ipa_disconnect_wdi_pipe);
 
-int ipa_uc_reg_rdyCB(struct ipa_wdi_uc_ready_params *param)
-{
-	if (!ipa_fmwk_core_ready || !ipa_fmwk_core.ipa_uc_reg_rdyCB)
-		return -ENODEV;
-	return ipa_fmwk_core.ipa_uc_reg_rdyCB(param);
-}
-EXPORT_SYMBOL(ipa_uc_reg_rdyCB);
 
-int ipa_uc_dereg_rdyCB(void)
-{
-	if (!ipa_fmwk_core_ready || !ipa_fmwk_core.ipa_uc_dereg_rdyCB)
-		return -ENODEV;
-	return ipa_fmwk_core.ipa_uc_dereg_rdyCB();
-}
-EXPORT_SYMBOL(ipa_uc_dereg_rdyCB);
 
 int ipa_rmnet_ll_xmit(struct sk_buff *skb)
 {
@@ -1396,7 +1382,7 @@ int qcom_scm_mem_protect_region_id(phys_addr_t paddr, size_t size)
 					 ARM_SMCCC_SMC_64,
 					 ARM_SMCCC_OWNER_SIP,
 					 IPA_SCM_FNID(0x0c, 0x10)),
-		      QCOM_SCM_ARGS(2), paddr, size, 0, 0, 0, 0, &res);
+		      2 /* QCOM_SCM_ARGS(2): 2 VAL args */, paddr, size, 0, 0, 0, 0, &res);
 	return res.a0;
 }
 EXPORT_SYMBOL(qcom_scm_mem_protect_region_id);
