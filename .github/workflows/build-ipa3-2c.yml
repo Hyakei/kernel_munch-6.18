@@ -67,3 +67,4 @@ jobs:
 # retrigger: -I srctree for trace
 # retrigger: MSI/NAPI/trace API port
 # retrigger: napi_schedule
+# retrigger: vmalloc include
