@@ -441,7 +441,7 @@ static struct platform_device *m_pdev;
 static int ipa_mpm_mhi_probe_cb(struct mhi_device *,
 	const struct mhi_device_id *);
 static void ipa_mpm_mhi_remove_cb(struct mhi_device *);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)) && !defined(CONFIG_VENDOR_SDX55)
 static void ipa_mpm_mhi_status_cb(struct mhi_device *, enum mhi_callback);
 #else
 static void ipa_mpm_mhi_status_cb(struct mhi_device *, enum MHI_CB);
@@ -687,7 +687,8 @@ static dma_addr_t ipa_mpm_smmu_map(void *va_addr,
 			IPA_MPM_ERR("invalid pcie smmu domain\n");
 			ipa_assert();
 		}
-		ret = iommu_map(pcie_smmu_domain, iova_p, pa_p, size_p, prot);
+		ret = iommu_map(pcie_smmu_domain, iova_p, pa_p, size_p, prot,
+				GFP_KERNEL);
 
 		if (ret) {
 			IPA_MPM_ERR("PCIe IOMMU returned failure, ret = %d\n",
@@ -847,7 +848,7 @@ static u32 ipa_mpm_smmu_map_doorbell(enum mhip_smmu_domain_type smmu_domain,
 				ipa_assert();
 			}
 			ret = iommu_map(pcie_smmu_domain,
-					iova_p, pa_p, size_p, prot);
+					iova_p, pa_p, size_p, prot, GFP_KERNEL);
 			if (ret) {
 				IPA_MPM_ERR("PCIe doorbell mapping failed\n");
 				ipa_assert();
@@ -2396,7 +2397,7 @@ static int ipa_mpm_mhi_probe_cb(struct mhi_device *mhi_dev,
 		}
 	}
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)) && !defined(CONFIG_VENDOR_SDX55)
 	ret = mhi_prepare_for_transfer(ipa_mpm_ctx->md[probe_id].mhi_dev, 0);
 #else
 	ret = mhi_prepare_for_transfer(ipa_mpm_ctx->md[probe_id].mhi_dev);
@@ -2771,7 +2772,7 @@ static void ipa_mpm_mhi_remove_cb(struct mhi_device *mhi_dev)
 }
 
 static void ipa_mpm_mhi_status_cb(struct mhi_device *mhi_dev,
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)) && !defined(CONFIG_VENDOR_SDX55)
 				enum mhi_callback mhi_cb)
 #else
 				enum MHI_CB mhi_cb)
