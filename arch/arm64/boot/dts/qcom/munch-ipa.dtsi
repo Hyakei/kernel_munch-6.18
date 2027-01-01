@@ -69,7 +69,6 @@
 
 		#address-cells = <1>;
 		#size-cells = <0>;
-		ranges;
 
 		ipa_smmu_ap: ipa_smmu_ap {
 			compatible = "qcom,ipa-smmu-ap-cb";
