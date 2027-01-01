@@ -39,6 +39,7 @@
 #include <dt-bindings/thermal/thermal.h>
 #include <dt-bindings/usb/pd.h>
 #include "munch-sdx55.dtsi"
+#include "munch-ipa.dtsi"
 
 / {
 	/* The boot loader selects the overlay by the board id */
