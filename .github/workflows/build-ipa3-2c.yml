@@ -77,3 +77,4 @@ jobs:
 # retrigger: -j1 dataipa
 # retrigger: ipam-objs
 # retrigger: ipam-objs-config
+# retrigger: ifeq mpm

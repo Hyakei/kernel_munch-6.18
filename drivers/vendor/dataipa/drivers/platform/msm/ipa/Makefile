@@ -51,4 +51,6 @@ ipam-objs += ipa_rm.o \
 	ipa_v3/rmnet_ctl_ipa.o \
 	ipa_v3/rmnet_ipa_fd_ioctl.o \
 	ipa_v3/rmnet_ll_ipa.o \
-ipam-objs-$(CONFIG_MUNCH_VENDOR_IPA3_MPM) += ipa_v3/ipa_mpm.o
+ifeq ($(CONFIG_MUNCH_VENDOR_IPA3_MPM),y)
+ipam-objs += ipa_v3/ipa_mpm.o
+endif
