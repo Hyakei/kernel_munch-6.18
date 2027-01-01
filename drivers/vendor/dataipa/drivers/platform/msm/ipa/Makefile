@@ -50,7 +50,7 @@ ipam-objs += ipa_rm.o \
 	ipa_v3/ipa_qmi_service.o \
 	ipa_v3/rmnet_ctl_ipa.o \
 	ipa_v3/rmnet_ipa_fd_ioctl.o \
-	ipa_v3/rmnet_ll_ipa.o \
+	ipa_v3/rmnet_ll_ipa.o
 ifeq ($(CONFIG_MUNCH_VENDOR_IPA3_MPM),y)
 ipam-objs += ipa_v3/ipa_mpm.o
 endif
