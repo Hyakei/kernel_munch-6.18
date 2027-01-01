@@ -88,12 +88,12 @@ jobs:
           OV=out/arch/arm64/boot/dts/qcom/sm8250-xiaomi-munch-overlay.dtbo
           ls -l $BASE $OV
           fdtoverlay -i $BASE -o /tmp/munch-merged.dtb $OV && echo "fdtoverlay OK"
-          dtc -I dtb -O dts -o merged.dts /tmp/munch-merged.dtb 2>dtc-decompile.log || true
+          dtc -q -I dtb -O dts -o merged.dts /tmp/munch-merged.dtb 2>dtc-decompile.log || true
           cat dtc-decompile.log || true
-          echo "=== MERGED msm_gsi ==="; grep -n -A3 'qcom,msm_gsi' merged.dts || echo MISSING
-          echo "=== MERGED ipa node ==="; grep -n -A70 'qcom,ipa@1e00000' merged.dts || echo MISSING
+          echo "=== MERGED msm_gsi ==="; grep -n -A3 'qcom,msm_gsi' merged.dts | head -n 20 || echo MISSING
+          echo "=== MERGED ipa node ==="; grep -n -A70 'qcom,ipa@1e00000' merged.dts | head -n 80 || echo MISSING
           echo "=== PHANDLE CHECKS ==="
-          grep -E 'memory-regions|iommus|interconnects =' merged.dts | head -n 20
+          grep -E 'memory-regions|iommus|interconnects =' merged.dts | head -n 20 || true
           if grep -qE '<&|__fixups__|__symbols__' merged.dts; then echo "unresolved phandle markers present (check)"; else echo "no unresolved phandle markers"; fi
       - name: Save ccache
         if: always() && steps.ccache.outputs.cache-hit != 'true'
@@ -133,3 +133,4 @@ jobs:
 # retrigger: regdump guards
 # retrigger: fmwk fix
 # retrigger: stage3b dtbs fdtoverlay
+# retrigger: stage3b barrier fix
