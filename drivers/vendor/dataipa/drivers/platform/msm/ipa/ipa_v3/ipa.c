@@ -7625,7 +7625,9 @@ static int ipa3_panic_notifier(struct notifier_block *this,
 			IPADBG("IPA resume in progress increment clinet cnt\n");
 			atomic_inc(&ipa3_ctx->ipa3_active_clients.cnt);
 		}
+#ifdef CONFIG_MUNCH_IPA3_REGDUMP
 		ipa_save_registers();
+#endif
 		ipahal_print_all_regs(false);
 		ipa_wigig_save_regs();
 		if (res) {
@@ -7943,7 +7945,9 @@ static int ipa3_post_init(const struct ipa3_plat_drv_res *resource_p,
 		ipa3_proxy_clk_vote(false);
 
 	/* The following will retrieve and save the gsi fw version */
+#ifdef CONFIG_MUNCH_IPA3_REGDUMP
 	ipa_save_gsi_ver();
+#endif
 
 	/*
 	 * IPA version 3.0 IPAHAL initialized at pre_init as there is no SMMU.
@@ -9545,10 +9549,12 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	/*
 	 * Setup access for register collection/dump on crash
 	 */
+#ifdef CONFIG_MUNCH_IPA3_REGDUMP
 	if (ipa_reg_save_init(IPA_MEM_INIT_VAL) != 0) {
 		result = -EFAULT;
 		goto fail_gsi_map;
 	}
+#endif
 
 	mutex_init(&ipa3_ctx->ipa3_active_clients.mutex);
 
