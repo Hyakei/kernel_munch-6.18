@@ -6649,13 +6649,13 @@ static int ipa3_get_clks(struct device *dev)
 
 	ipa3_clk = clk_get(dev, "core_clk");
 	if (IS_ERR(ipa3_clk)) {
-		pr_err("ipa-bisect-C: clk_get core_clk failed ptr_err=%ld\n",
+		pr_err("ipa-bisect-D: clk_get core_clk failed ptr_err=%ld\n",
 			PTR_ERR(ipa3_clk));
 		if (ipa3_clk != ERR_PTR(-EPROBE_DEFER))
 			IPAERR("fail to get ipa clk\n");
 		return PTR_ERR(ipa3_clk);
 	}
-	pr_err("ipa-bisect-C: clk_get core_clk ok rate=%lu\n",
+	pr_err("ipa-bisect-D: clk_get core_clk ok rate=%lu\n",
 		clk_get_rate(ipa3_clk));
 	return 0;
 }
@@ -6674,11 +6674,11 @@ void _ipa_enable_clks_v3_0(void)
 		en_ret = clk_enable(ipa3_clk);
 		rate_ret = clk_set_rate(ipa3_clk,
 			ipa3_ctx->curr_ipa_clk_rate);
-		pr_err("ipa-bisect-C: clk_prepare=%d clk_enable=%d set_rate %u Hz ret=%d rate_now=%lu\n",
+		pr_err("ipa-bisect-D: clk_prepare=%d clk_enable=%d set_rate %u Hz ret=%d rate_now=%lu\n",
 			prep_ret, en_ret, ipa3_ctx->curr_ipa_clk_rate,
 			rate_ret, clk_get_rate(ipa3_clk));
 	} else {
-		pr_err("ipa-bisect-C: enable_clks ipa3_clk NULL curr=%u\n",
+		pr_err("ipa-bisect-D: enable_clks ipa3_clk NULL curr=%u\n",
 			ipa3_ctx->curr_ipa_clk_rate);
 	}
 
@@ -6788,11 +6788,11 @@ void ipa3_disable_clks(void)
 	 * issue on GSI FW side. We need to capture before
 	 * turn off the ipa clock.
 	 */
-	pr_err("ipa-bisect-C: before gsi_pending_irq_type mhi=%d\n",
+	pr_err("ipa-bisect-D: before gsi_pending_irq_type mhi=%d\n",
 		ipa3_ctx->ipa_config_is_mhi);
 	if (!ipa3_ctx->ipa_config_is_mhi) {
 		type = gsi_pending_irq_type();
-		pr_err("ipa-bisect-C: after gsi_pending_irq_type type=0x%x\n",
+		pr_err("ipa-bisect-D: after gsi_pending_irq_type type=0x%x\n",
 			type);
 		if (type != -EPERM && type) {
 			IPAERR("unexpected gsi irq type: %d\n", type);
@@ -8551,18 +8551,22 @@ static int ipa3_pil_unload_ipa_fws(void)
 static void ipa3_load_ipa_fw(struct work_struct *work)
 {
 	int result;
+	static int bisect_d_attempt;
+	bool bisect_d_log = (++bisect_d_attempt == 1 ||
+		bisect_d_attempt % 20 == 0);
 
-	/* ipa-bisect-C temporary: populate/CB probe only; stop async
-	 * fw work before active-client clock vote, SMMU attach, MDT/PAS
-	 * firmware load and post_init MMIO. No retry is scheduled. */
-	pr_err("ipa-bisect-C: fw work entry, stop before smmu/fw/post_init\n");
-	return;
+	if (bisect_d_log)
+		pr_err("ipa-bisect-D: fw work attempt=%d clock INC\n",
+			bisect_d_attempt);
 
 	IPADBG("Entry\n");
 
 	IPA_ACTIVE_CLIENTS_INC_SIMPLE();
 
 	result = ipa3_attach_to_smmu();
+	if (bisect_d_log)
+		pr_err("ipa-bisect-D: smmu attach ret=%d attempt=%d\n",
+			result, bisect_d_attempt);
 	if (result) {
 		IPAERR("IPA attach to smmu failed %d\n", result);
 		IPA_ACTIVE_CLIENTS_DEC_SIMPLE();
@@ -8597,6 +8601,9 @@ static void ipa3_load_ipa_fw(struct work_struct *work)
 	}
 
 
+	if (bisect_d_log || !result)
+		pr_err("ipa-bisect-D: ipa_fws load ret=%d attempt=%d\n",
+			result, bisect_d_attempt);
 	if (result) {
 
 		ipa3_ctx->ipa_pil_load++;
@@ -8612,6 +8619,12 @@ static void ipa3_load_ipa_fw(struct work_struct *work)
 	ipa3_ctx->fw_load_data.state = IPA_FW_LOAD_STATE_LOADED;
 	mutex_unlock(&ipa3_ctx->fw_load_data.lock);
 	pr_info("IPA FW loaded successfully\n");
+
+	/* ipa-bisect-D temporary: SMMU attach + ipa_fws MDT/PAS load
+	 * done and clock DEC above is balanced; stop before post_init
+	 * MMIO/IRQ/GSI/QMI and ipa_uc load. */
+	pr_err("ipa-bisect-D: fw load done, clock DEC done, stop before post_init\n");
+	return;
 
 	result = ipa3_post_init(&ipa3_res, ipa3_ctx->cdev.dev);
 	if (result) {
@@ -9218,7 +9231,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	struct cdev *cdev;
 	enum hdr_tbl_storage hdr_tbl;
 
-	pr_err("ipa-bisect-C: pre_init enter\n");
+	pr_err("ipa-bisect-D: pre_init enter\n");
 	IPADBG("IPA Driver initialization started\n");
 
 	if (!ipa3_ctx) {
@@ -9481,7 +9494,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 		goto fail_init_mem_partition;
 	}
 
-	pr_err("ipa-bisect-C: of_icc_get\n");
+	pr_err("ipa-bisect-D: of_icc_get\n");
 	if (ipa3_ctx->ipa3_hw_mode != IPA_HW_MODE_VIRTUAL &&
 	    ipa3_ctx->ipa3_hw_mode != IPA_HW_MODE_EMULATION) {
 		/* get BUS handle */
@@ -9536,10 +9549,10 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 		atomic_set(&ipa3_ctx->ipa_clk_vote, 1);
 
 	/* enable IPA clocks explicitly to allow the initialization */
-	pr_err("ipa-bisect-C: enable_clks (icc vote svs2)\n");
+	pr_err("ipa-bisect-D: enable_clks (icc vote svs2)\n");
 	ipa3_enable_clks();
 
-	pr_err("ipa-bisect-C: ioremap ipa base\n");
+	pr_err("ipa-bisect-D: ioremap ipa base\n");
 	/* setup IPA register access */
 	IPADBG("Mapping 0x%x\n", resource_p->ipa_mem_base +
 		ipa3_ctx->ctrl->ipa_reg_base_ofst);
@@ -9593,7 +9606,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	/*Updating the proxy vote cnt 1 */
 	atomic_set(&ipa3_ctx->ipa3_active_clients.cnt, 1);
 
-	pr_err("ipa-bisect-C: wq/cache init\n");
+	pr_err("ipa-bisect-D: wq/cache init\n");
 	/* Create workqueues for power management */
 	ipa3_ctx->power_mgmt_wq = alloc_workqueue("ipa_power_mgmt",
 			WQ_MEM_RECLAIM | WQ_UNBOUND | WQ_SYSFS | WQ_HIGHPRI, 1);
@@ -9761,7 +9774,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	spin_lock_init(&ipa3_ctx->wc_memb.ipa_tx_mul_spinlock);
 	INIT_LIST_HEAD(&ipa3_ctx->wc_memb.wlan_comm_desc_list);
 
-	pr_err("ipa-bisect-C: class/chrdev create\n");
+	pr_err("ipa-bisect-D: class/chrdev create\n");
 	ipa3_ctx->cdev.class = class_create(DRV_NAME);
 
 	result = alloc_chrdev_region(&ipa3_ctx->cdev.dev_num, 0, 1, DRV_NAME);
@@ -9779,7 +9792,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 		goto fail_device_create;
 	}
 
-	pr_err("ipa-bisect-C: pm/dma/cdev_add\n");
+	pr_err("ipa-bisect-D: pm/dma/cdev_add\n");
 	/* Register a wakeup source. */
 	ipa3_ctx->w_lock =
 		wakeup_source_register(&ipa_pdev->dev, "IPA_WS");
@@ -9845,7 +9858,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 			MAJOR(ipa3_ctx->cdev.dev_num),
 			MINOR(ipa3_ctx->cdev.dev_num));
 
-	pr_err("ipa-bisect-C: odl_init\n");
+	pr_err("ipa-bisect-D: odl_init\n");
 	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v4_1) {
 		result = ipa_odl_init();
 		if (result) {
@@ -9861,16 +9874,16 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	 */
 
 	/* proxy vote for modem is added in ipa3_post_init() phase */
-	pr_err("ipa-bisect-C: proxy_clk_unvote (gsi read active, IP0 clock wired)\n");
+	pr_err("ipa-bisect-D: proxy_clk_unvote (gsi read active, IP0 clock wired)\n");
 	if (ipa3_ctx->ipa_hw_type != IPA_HW_v4_0)
 		ipa3_proxy_clk_unvote();
-	pr_err("ipa-bisect-C: proxy_clk_unvote done\n");
+	pr_err("ipa-bisect-D: proxy_clk_unvote done\n");
 
 	/* Create the dummy netdev for LAN RX NAPI*/
-	pr_err("ipa-bisect-C: napi netdev\n");
+	pr_err("ipa-bisect-D: napi netdev\n");
 	ipa3_enable_napi_netdev();
 
-	pr_err("ipa-bisect-C: wwan/rmnet init\n");
+	pr_err("ipa-bisect-D: wwan/rmnet init\n");
 	result = ipa3_wwan_init();
 	if (result) {
 		IPAERR(":ipa3_wwan_init err=%d\n", -result);
@@ -11553,12 +11566,16 @@ static int ipa3_attach_to_smmu(void)
 {
 	struct ipa_smmu_cb_ctx *cb;
 	int i, result;
+	static bool bisect_d_logged;
 
 	if (smmu_info.arm_smmu) {
 		IPADBG("smmu is enabled\n");
 		for (i = 0; i < IPA_SMMU_CB_MAX; i++) {
 			cb = ipa3_get_smmu_ctx(i);
 			result = ipa_smmu_cb_probe(cb->dev, i);
+			if (!bisect_d_logged && smmu_info.present[i])
+				pr_err("ipa-bisect-D: smmu cb=%d attach ret=%d\n",
+					i, result);
 			if (result) {
 				IPAERR("probe failed for cb %d\n", i);
 				return result;
@@ -11569,6 +11586,7 @@ static int ipa3_attach_to_smmu(void)
 		ipa3_ctx->uc_pdev = &ipa3_ctx->master_pdev->dev;
 		IPADBG("smmu is disabled\n");
 	}
+	bisect_d_logged = true;
 	return 0;
 }
 
@@ -11731,7 +11749,7 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 		smmu_info.present[IPA_SMMU_CB_AP] = true;
 		ipa3_ctx->num_smmu_cb_probed++;
 		result = ipa_smmu_update_fw_loader();
-		pr_err("ipa-bisect-C: cb ap probe ret=%d probed=%d\n",
+		pr_err("ipa-bisect-D: cb ap probe ret=%d probed=%d\n",
 			result, ipa3_ctx->num_smmu_cb_probed);
 		return result;
 	}
@@ -11746,7 +11764,7 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 		smmu_info.present[IPA_SMMU_CB_WLAN] = true;
 		ipa3_ctx->num_smmu_cb_probed++;
 		result = ipa_smmu_update_fw_loader();
-		pr_err("ipa-bisect-C: cb wlan probe ret=%d probed=%d\n",
+		pr_err("ipa-bisect-D: cb wlan probe ret=%d probed=%d\n",
 			result, ipa3_ctx->num_smmu_cb_probed);
 		return result;
 	}
@@ -11797,7 +11815,7 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 		smmu_info.present[IPA_SMMU_CB_UC] = true;
 		ipa3_ctx->num_smmu_cb_probed++;
 		result = ipa_smmu_update_fw_loader();
-		pr_err("ipa-bisect-C: cb uc probe ret=%d probed=%d\n",
+		pr_err("ipa-bisect-D: cb uc probe ret=%d probed=%d\n",
 			result, ipa3_ctx->num_smmu_cb_probed);
 		return result;
 	}
@@ -11827,7 +11845,7 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 		return result;
 	}
 
-	pr_err("ipa-bisect-C: dts parse ok, gsi-irq/ipa-irq ok\n");
+	pr_err("ipa-bisect-D: dts parse ok, gsi-irq/ipa-irq ok\n");
 
 	/*
 	* Since we now know where the transport's registers live,
@@ -11835,7 +11853,7 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 	* functions, that deal with the transport, require the
 	* access.
 	*/
-	pr_err("ipa-bisect-C: gsi_map_base\n");
+	pr_err("ipa-bisect-D: gsi_map_base\n");
 	if (gsi_map_base(
 		ipa3_res.transport_mem_base,
 		ipa3_res.transport_mem_size,
@@ -11847,7 +11865,7 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 	/* Get GSI version */
 	ipa3_ctx->gsi_ver = ipa3_get_gsi_ver(ipa3_res.ipa_hw_type);
 
-	pr_err("ipa-bisect-C: dma mask\n");
+	pr_err("ipa-bisect-D: dma mask\n");
 	if (of_property_read_bool(pdev_p->dev.of_node, "qcom,arm-smmu")) {
 		if (of_property_read_bool(pdev_p->dev.of_node,
 			"qcom,use-64-bit-dma-mask")) {
@@ -11892,18 +11910,18 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 	}
 
 skip_repeat_pre_init:
-	pr_err("ipa-bisect-C: pre_init done, populate enter\n");
+	pr_err("ipa-bisect-D: pre_init done, populate enter\n");
 	result = of_platform_populate(pdev_p->dev.of_node,
 		ipa_plat_drv_match, NULL, &pdev_p->dev);
-	pr_err("ipa-bisect-C: populate done ret=%d cb_probed=%d\n",
+	pr_err("ipa-bisect-D: populate done ret=%d cb_probed=%d\n",
 		result, ipa3_ctx->num_smmu_cb_probed);
 	if (result) {
 		IPAERR("failed to populate platform\n");
 		return result;
 	}
 
-	/* ipa-bisect-C temporary: fw work is cut at entry, so driver
-	 * binds with CB children but never reaches SMMU/fw/post_init.
+	/* ipa-bisect-D temporary: fw work stops before post_init, so driver
+	 * binds and loads ipa_fws but never reaches post_init.
 	 * Keep /dev/ipa closed (open/ioctl are not gated on
 	 * initialization_complete) via software-only chrdev teardown. */
 	cdev_del(&ipa3_ctx->cdev.cdev);
@@ -11913,7 +11931,7 @@ skip_repeat_pre_init:
 		class_destroy(ipa3_ctx->cdev.class);
 	}
 	unregister_chrdev_region(ipa3_ctx->cdev.dev_num, 1);
-	pr_err("ipa-bisect-C: populate ok, chrdev closed, fw work cut\n");
+	pr_err("ipa-bisect-D: populate ok, chrdev closed, fw work to post_init cut\n");
 
 	if (result && result != -EPROBE_DEFER)
 		IPAERR("ipa: ipa_plat_drv_probe failed\n");
