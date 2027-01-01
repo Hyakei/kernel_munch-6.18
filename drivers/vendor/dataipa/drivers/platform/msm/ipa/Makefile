@@ -2,6 +2,8 @@
 # Minimum viable core only. Deferred: ipa_mhi_proxy.o, ipa_clients/,
 # ipa_test_module/, test/, ipa_tsp.o, ipahal_tsp.o,
 # ipa_dt_replacement.o, regdump ipa5.0/ipa5.5.
+# ipa_reg_dump.o deferred: pin 4.5 hwio headers lack the
+# profiling/debug structs ipa_reg_dump.h references.
 # rmnet_ctl_ipa.o/rmnet_ll_ipa.o verified to call no datarmnet
 # symbols, so they stay in core (not behind DATARMNET).
 obj-y += ipam.o
@@ -49,5 +51,4 @@ ipam-y += ipa_rm.o \
 	ipa_v3/rmnet_ctl_ipa.o \
 	ipa_v3/rmnet_ipa_fd_ioctl.o \
 	ipa_v3/rmnet_ll_ipa.o \
-	ipa_v3/dump/ipa4.5/ipa_reg_dump.o
 ipam-$(CONFIG_MUNCH_VENDOR_IPA3_MPM) += ipa_v3/ipa_mpm.o

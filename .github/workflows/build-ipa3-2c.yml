@@ -73,3 +73,4 @@ jobs:
 # retrigger: fortify flexible array
 # retrigger: fortify hdl
 # retrigger: regdump defines
+# retrigger: drop regdump, unsafe_memcpy

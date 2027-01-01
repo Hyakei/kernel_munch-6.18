@@ -1042,8 +1042,9 @@ static int ipa3_wwan_add_ul_flt_rule_to_ipa(void)
 		memcpy(&(flt_rule_entry.rule.eq_attrib),
 			&ipa3_qmi_ctx->q6_ul_filter_rule[i].eq_attrib,
 			sizeof(struct ipa_ipfltri_rule_eq));
-		memcpy((void *)param->rules, &flt_rule_entry,
-			sizeof(struct ipa_flt_rule_add));
+		unsafe_memcpy(param->rules, &flt_rule_entry,
+			sizeof(struct ipa_flt_rule_add),
+			"flexible array in caller allocation");
 		if (ipa3_add_flt_rule((struct ipa_ioc_add_flt_rule *)param)) {
 			retval = -EFAULT;
 			IPAWANERR("add A7 UL filter rule(%d) failed\n", i);
@@ -1104,8 +1105,9 @@ static int ipa3_wwan_del_ul_flt_rule_to_ipa(void)
 		flt_rule_entry.hdl = ipa3_qmi_ctx->q6_ul_filter_rule_hdl[i];
 		/* debug rt-hdl*/
 		IPAWANDBG("delete-IPA rule index(%d)\n", i);
-		memcpy((void *)param->hdl, &flt_rule_entry,
-			sizeof(struct ipa_flt_rule_del));
+		unsafe_memcpy(param->hdl, &flt_rule_entry,
+			sizeof(struct ipa_flt_rule_del),
+			"flexible array in caller allocation");
 		if (ipa3_del_flt_rule((struct ipa_ioc_del_flt_rule *)param)) {
 			IPAWANERR("del A7 UL filter rule(%d) failed\n", i);
 			kfree(param);
