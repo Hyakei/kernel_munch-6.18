@@ -1,10 +1,16 @@
-name: IPA3 test packaging (core, dispatch only)
+name: IPA3 test packaging (core)
 # Stage 4B: isolated test packaging for vendor IPA3 core profile.
-# workflow_dispatch ONLY - never push-triggered. Does not touch
-# munch.fragment; the core fragment is merged inline exactly like
-# build-ipa3-2c.yml profile=core.
+# workflow_dispatch + push path-limited to this file only (dispatch-only
+# workflow on a non-default branch cannot be dispatched via GitHub API).
+# Does not touch munch.fragment; the core fragment is merged inline
+# exactly like build-ipa3-2c.yml profile=core.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - android17-6.18-ipa3-vendor
+    paths:
+      - .github/workflows/build-ipa3-test.yml
 jobs:
   build:
     runs-on: ubuntu-24.04
