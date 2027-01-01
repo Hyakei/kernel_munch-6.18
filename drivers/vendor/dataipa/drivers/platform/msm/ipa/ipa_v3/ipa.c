@@ -4527,18 +4527,35 @@ static int ipa3_setup_exception_path(void)
 {
 	struct ipa_ioc_add_hdr *hdr = NULL;
 	int ret = 0;
+	bool lan_coal;
 
-	if ( ! lan_coal_enabled() ) {
+	pr_err("ipa-bisect-H: H1 enter hw_type=%d init_complete=%d lan_coal_enable=%d ret=%d\n",
+		ipa3_ctx->ipa_hw_type, ipa3_ctx->ipa_initialization_complete,
+		ipa3_ctx->lan_coal_enable, ret);
+	msleep(50);
+	lan_coal = lan_coal_enabled();
+	pr_err("ipa-bisect-H: H2 lan_coal_enabled=%d ret=%d\n", lan_coal, ret);
+	msleep(50);
+	if ( ! lan_coal ) {
 
 		struct ipa_hdr_add *hdr_entry;
 		struct ipahal_reg_route route = { 0 };
 		struct ipa3_hdr_entry *hdr_entry_internal;
 
+		pr_err("ipa-bisect-H: H3 install branch ret=%d\n", ret);
+		msleep(50);
 		/* install the basic exception header */
+		pr_err("ipa-bisect-H: H4 enter kzalloc ret=%d\n", ret);
+		msleep(50);
 		hdr = kzalloc(sizeof(struct ipa_ioc_add_hdr) + 1 *
 					  sizeof(struct ipa_hdr_add), GFP_KERNEL);
-		if (!hdr)
+		pr_err("ipa-bisect-H: H5 kzalloc hdr=%p ret=%d\n", hdr, ret);
+		msleep(50);
+		if (!hdr) {
+			pr_err("ipa-bisect-H: H6 kzalloc failed ret=%d\n", -ENOMEM);
+			msleep(50);
 			return -ENOMEM;
+		}
 
 		hdr->num_hdrs = 1;
 		hdr->commit = 1;
@@ -4546,20 +4563,39 @@ static int ipa3_setup_exception_path(void)
 
 		strscpy(hdr_entry->name, IPA_LAN_RX_HDR_NAME, IPA_RESOURCE_NAME_MAX);
 		hdr_entry->hdr_len = IPA_LAN_RX_HEADER_LENGTH;
+		pr_err("ipa-bisect-H: H7 hdr fields name=%s len=%d commit=%d ret=%d\n",
+			hdr_entry->name, hdr_entry->hdr_len, hdr->commit, ret);
+		msleep(50);
 
-		if (ipa3_add_hdr(hdr)) {
+		pr_err("ipa-bisect-H: H8 enter add_hdr commit ret=%d\n", ret);
+		msleep(50);
+		ret = ipa3_add_hdr(hdr);
+		pr_err("ipa-bisect-H: H9 add_hdr ret=%d status=%d hdr_hdl=%u\n",
+			ret, hdr_entry->status, hdr_entry->hdr_hdl);
+		msleep(50);
+		if (ret) {
 			IPAERR("fail to add exception hdr\n");
 			ret = -EPERM;
 			goto bail;
 		}
 
+		pr_err("ipa-bisect-H: H10 status check status=%d ret=%d\n",
+			hdr_entry->status, ret);
+		msleep(50);
 		if (hdr_entry->status) {
 			IPAERR("fail to add exception hdr\n");
 			ret = -EPERM;
 			goto bail;
 		}
 
+		pr_err("ipa-bisect-H: H11 enter id_find hdr_hdl=%u ret=%d\n",
+			hdr_entry->hdr_hdl, ret);
+		msleep(50);
 		hdr_entry_internal = ipa3_id_find(hdr_entry->hdr_hdl);
+		pr_err("ipa-bisect-H: H12 id_find internal=%p is_lcl=%d ret=%d\n",
+			hdr_entry_internal,
+			hdr_entry_internal ? hdr_entry_internal->is_lcl : -1, ret);
+		msleep(50);
 		if (unlikely(!hdr_entry_internal)) {
 			IPAERR("fail to find internal hdr structure\n");
 			ret = -EPERM;
@@ -4567,6 +4603,9 @@ static int ipa3_setup_exception_path(void)
 		}
 
 		ipa3_ctx->excp_hdr_hdl = hdr_entry->hdr_hdl;
+		pr_err("ipa-bisect-H: H13 excp_hdr_hdl=%u ret=%d\n",
+			ipa3_ctx->excp_hdr_hdl, ret);
+		msleep(50);
 
 		/* set the route register to pass exception packets to Apps */
 		route.route_def_pipe = ipa3_get_ep_mapping(IPA_CLIENT_APPS_LAN_CONS);
@@ -4574,16 +4613,32 @@ static int ipa3_setup_exception_path(void)
 			IPA_CLIENT_APPS_LAN_CONS);
 		route.route_def_hdr_table = !hdr_entry_internal->is_lcl;
 		route.route_def_retain_hdr = 1;
+		pr_err("ipa-bisect-H: H14 route def_pipe=%d frag_pipe=%d hdr_table=%d retain=%d ret=%d\n",
+			route.route_def_pipe, route.route_frag_def_pipe,
+			route.route_def_hdr_table, route.route_def_retain_hdr, ret);
+		msleep(50);
 
-		if (ipa3_cfg_route(&route)) {
+		pr_err("ipa-bisect-H: H15 enter cfg_route ret=%d\n", ret);
+		msleep(50);
+		ret = ipa3_cfg_route(&route);
+		pr_err("ipa-bisect-H: H16 cfg_route ret=%d\n", ret);
+		msleep(50);
+		if (ret) {
 			IPAERR("fail to add exception hdr\n");
 			ret = -EPERM;
 			goto bail;
 		}
+	} else {
+		pr_err("ipa-bisect-H: H17 skip branch lan_coal=1 ret=%d\n", ret);
+		msleep(50);
 	}
 
 bail:
+	pr_err("ipa-bisect-H: H18 bail hdr=%p ret=%d\n", hdr, ret);
+	msleep(50);
 	if ( hdr ) kfree(hdr);
+	pr_err("ipa-bisect-H: H19 exit ret=%d\n", ret);
+	msleep(50);
 	return ret;
 }
 
