@@ -752,8 +752,8 @@ static void ipa3_copy_qmi_flt_rule_ex(
 	 */
 	flt_spec_ptr = (struct ipa_filter_spec_ex_type_v01 *) flt_spec_ptr_void;
 
-	q6_ul_flt_rule_ptr->ip = flt_spec_ptr->ip_type;
-	q6_ul_flt_rule_ptr->action = flt_spec_ptr->filter_action;
+	q6_ul_flt_rule_ptr->ip = (enum ipa_ip_type)flt_spec_ptr->ip_type;
+	q6_ul_flt_rule_ptr->action = (enum ipa_flt_action)flt_spec_ptr->filter_action;
 	if (flt_spec_ptr->is_routing_table_index_valid == true)
 		q6_ul_flt_rule_ptr->rt_tbl_idx =
 		flt_spec_ptr->route_table_index;
@@ -1042,7 +1042,7 @@ static int ipa3_wwan_add_ul_flt_rule_to_ipa(void)
 		memcpy(&(flt_rule_entry.rule.eq_attrib),
 			&ipa3_qmi_ctx->q6_ul_filter_rule[i].eq_attrib,
 			sizeof(struct ipa_ipfltri_rule_eq));
-		memcpy(&(param->rules[0]), &flt_rule_entry,
+		memcpy(param->rules, &flt_rule_entry,
 			sizeof(struct ipa_flt_rule_add));
 		if (ipa3_add_flt_rule((struct ipa_ioc_add_flt_rule *)param)) {
 			retval = -EFAULT;
@@ -1050,7 +1050,7 @@ static int ipa3_wwan_add_ul_flt_rule_to_ipa(void)
 		} else {
 			/* store the rule handler */
 			ipa3_qmi_ctx->q6_ul_filter_rule_hdl[i] =
-				param->rules[0].flt_rule_hdl;
+				((struct ipa_flt_rule_add *)param->rules)->flt_rule_hdl;
 		}
 	}
 
@@ -1661,7 +1661,7 @@ static void apps_ipa_packet_receive_notify(void *priv,
 			if (dev->stats.rx_packets % IPA_WWAN_RX_SOFTIRQ_THRESH
 					== 0) {
 				trace_rmnet_ipa_netifni3(dev->stats.rx_packets);
-				result = netif_rx_ni(skb);
+				result = netif_rx(skb);
 			} else {
 				trace_rmnet_ipa_netifrx3(dev->stats.rx_packets);
 				result = netif_rx(skb);
@@ -5898,6 +5898,7 @@ int rmnet_ipa3_set_lan_client_info(
 		return -EINVAL;
 	}
 
+#ifdef CONFIG_MUNCH_IPA3_FNR_STATS
 	/* This should be done when allocation of hw fnr counters happens */
 	if (!(data->ul_cnt_idx > 0 &&
 		data->dl_cnt_idx == (data->ul_cnt_idx + 1))) {
@@ -5905,6 +5906,7 @@ int rmnet_ipa3_set_lan_client_info(
 				data->ul_cnt_idx, data->dl_cnt_idx);
 		return -EINVAL;
 	}
+#endif
 
 	mutex_lock(&rmnet_ipa3_ctx->per_client_stats_guard);
 	if (data->client_init) {
@@ -5934,6 +5936,7 @@ int rmnet_ipa3_set_lan_client_info(
 	if (!rmnet_ipa3_ctx->tether_device[data->device_type].hdr_len)
 		rmnet_ipa3_ctx->tether_device[data->device_type].hdr_len =
 			data->hdr_len;
+#ifdef CONFIG_MUNCH_IPA3_FNR_STATS
 	client_index->ul_cnt_idx = data->ul_cnt_idx;
 	client_index->dl_cnt_idx = data->dl_cnt_idx;
 
@@ -5941,6 +5944,7 @@ int rmnet_ipa3_set_lan_client_info(
 			data->device_type,
 			data->ul_cnt_idx,
 			data->dl_cnt_idx);
+#endif
 
 	lan_client->inited = true;
 
