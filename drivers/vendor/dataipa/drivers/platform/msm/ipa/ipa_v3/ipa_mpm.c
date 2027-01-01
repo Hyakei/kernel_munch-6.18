@@ -1914,7 +1914,7 @@ int ipa_mpm_notify_wan_state(struct wan_ioctl_notify_wan_state *state)
 		ret = ipa_mpm_vote_unvote_pcie_clk(CLK_ON, probe_id,
 			false, &is_acted);
 		if (ret) {
-			IPA_MPM_ERR("Err %d cloking on PCIe clk %d\n", ret);
+			IPA_MPM_ERR("Err %d cloking on PCIe clk %d\n", ret, probe_id);
 			return ret;
 		}
 

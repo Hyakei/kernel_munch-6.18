@@ -316,7 +316,7 @@ static void gsi_channel_state_change_wait(unsigned long chan_hdl,
 
 		GSIDBG("GSI wait on chan_hld=%lu irqtyp=%u state=%u intr=%u\n",
 			chan_hdl,
-			type,
+			type.ch_ctrl,
 			ctx->state,
 			gsi_pending_intr);
 	}
@@ -5895,6 +5895,7 @@ static int msm_gsi_probe(struct platform_device *pdev)
 		dev_err(dev, "failed to allocated gsi context\n");
 		return -ENOMEM;
 	}
+	gsi_ctx->dev = dev;
 
 	gsi_ctx->ipc_logbuf = ipc_log_context_create(GSI_IPC_LOG_PAGES,
 		"gsi", MINIDUMP_MASK);
@@ -5907,12 +5908,12 @@ static int msm_gsi_probe(struct platform_device *pdev)
 		GSIERR("No MSIs configured\n");
 	else {
 		if (gsi_ctx->msi.num > GSI_MAX_NUM_MSI) {
-			GSIERR("Num MSIs %u larger than max %u, normalizing\n");
+			GSIERR("Num MSIs %u larger than max %u, normalizing\n",
+				gsi_ctx->msi.num, GSI_MAX_NUM_MSI);
 			gsi_ctx->msi.num = GSI_MAX_NUM_MSI;
 		} else GSIDBG("Num MSIs=%u\n", gsi_ctx->msi.num);
 	}
 
-	gsi_ctx->dev = dev;
 	init_completion(&gsi_ctx->gen_ee_cmd_compl);
 	gsi_debugfs_init();
 

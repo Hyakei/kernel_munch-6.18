@@ -7776,7 +7776,7 @@ static inline void ipa3_disable_napi_lan_rx(void)
 
 static inline void ipa3_register_to_fmwk(void)
 {
-	struct ipa_core_data data;
+	struct ipa_core_data data = {};
 
 	data.ipa_tx_dp = ipa3_tx_dp;
 	data.ipa_get_hw_type = ipa_get_hw_type_internal;
@@ -9526,7 +9526,7 @@ static int ipa3_pre_init(const struct ipa3_plat_drv_res *resource_p,
 	}
 
 	IPADBG(
-	    "base(0x%x)+offset(0x%x)=(0x%x) mapped to (%0x%x) with len (0x%x)\n",
+	    "base(0x%x)+offset(0x%x)=(0x%x) mapped to (%p) with len (0x%x)\n",
 	    resource_p->ipa_mem_base,
 	    ipa3_ctx->ctrl->ipa_reg_base_ofst,
 	    resource_p->ipa_mem_base + ipa3_ctx->ctrl->ipa_reg_base_ofst,

@@ -11,6 +11,7 @@
  * wrappers then fail with -ENODEV/false, matching downstream
  * behaviour before client registration.
  */
+#include <linux/barrier.h>
 #include <linux/errno.h>
 #include <linux/export.h>
 #include <linux/list.h>
@@ -83,6 +84,7 @@ int ipa_fmwk_register_ipa(const struct ipa_core_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_core = *in;
+	smp_wmb();
 	ipa_fmwk_core_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	/* invoke pending ready callbacks outside the lock */
@@ -109,6 +111,7 @@ int ipa_fmwk_register_ipa_usb(const struct ipa_usb_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_usb = *in;
+	smp_wmb();
 	ipa_fmwk_usb_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -121,6 +124,7 @@ int ipa_fmwk_register_ipa_wdi3(const struct ipa_wdi3_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_wdi3 = *in;
+	smp_wmb();
 	ipa_fmwk_wdi3_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -133,6 +137,7 @@ int ipa_fmwk_register_ipa_qdss(const struct ipa_qdss_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_qdss = *in;
+	smp_wmb();
 	ipa_fmwk_qdss_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -145,6 +150,7 @@ int ipa_fmwk_register_gsb(const struct ipa_gsb_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_gsb = *in;
+	smp_wmb();
 	ipa_fmwk_gsb_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -157,6 +163,7 @@ int ipa_fmwk_register_uc_offload(const struct ipa_uc_offload_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_uc_offload = *in;
+	smp_wmb();
 	ipa_fmwk_uc_offload_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -169,6 +176,7 @@ int ipa_fmwk_register_ipa_mhi(const struct ipa_mhi_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_mhi = *in;
+	smp_wmb();
 	ipa_fmwk_mhi_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -181,6 +189,7 @@ int ipa_fmwk_register_ipa_wigig(const struct ipa_wigig_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_wigig = *in;
+	smp_wmb();
 	ipa_fmwk_wigig_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -193,6 +202,7 @@ int ipa_fmwk_register_ipa_eth(const struct ipa_eth_data *in)
 		return -EINVAL;
 	mutex_lock(&ipa_fmwk_lock);
 	ipa_fmwk_eth = *in;
+	smp_wmb();
 	ipa_fmwk_eth_ready = true;
 	mutex_unlock(&ipa_fmwk_lock);
 	return 0;
@@ -1358,17 +1368,25 @@ EXPORT_SYMBOL(ipa_eth_client_exist);
  * scm_smc_call: x1 = QCOM_SCM_ARGS(n), args from x2.
  */
 #define IPA_SCM_FNID(s, c)	((((s) & 0xFF) << 8) | ((c) & 0xFF))
+/* QCOM_SCM_INTERRUPTED: TZ was preempted, call must be retried. */
+#define IPA_SCM_INTERRUPTED	1
+/* Bounded so a stuck TZ cannot hang the caller forever. */
+#define IPA_SCM_MAX_ATTEMPTS	100
 
 int qcom_scm_get_sec_dump_state(u32 *dump_state)
 {
 	struct arm_smccc_res res;
+	int attempts = 0;
 
-	arm_smccc_smc(ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL,
+	do {
+		arm_smccc_smc(ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL,
 					 ARM_SMCCC_SMC_64,
 					 ARM_SMCCC_OWNER_SIP,
 					 IPA_SCM_FNID(0x03, 0x10)),
-		      0, 0, 0, 0, 0, 0, 0, &res);
-	if (dump_state)
+			      0, 0, 0, 0, 0, 0, 0, &res);
+	} while (res.a0 == IPA_SCM_INTERRUPTED &&
+		 ++attempts < IPA_SCM_MAX_ATTEMPTS);
+	if (!res.a0 && dump_state)
 		*dump_state = res.a1;
 	return res.a0;
 }
@@ -1377,12 +1395,17 @@ EXPORT_SYMBOL(qcom_scm_get_sec_dump_state);
 int qcom_scm_mem_protect_region_id(phys_addr_t paddr, size_t size)
 {
 	struct arm_smccc_res res;
+	int attempts = 0;
 
-	arm_smccc_smc(ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL,
+	do {
+		arm_smccc_smc(ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL,
 					 ARM_SMCCC_SMC_64,
 					 ARM_SMCCC_OWNER_SIP,
 					 IPA_SCM_FNID(0x0c, 0x10)),
-		      2 /* QCOM_SCM_ARGS(2): 2 VAL args */, paddr, size, 0, 0, 0, 0, &res);
+			      2 /* QCOM_SCM_ARGS(2): 2 VAL args */, paddr, size,
+			      0, 0, 0, 0, &res);
+	} while (res.a0 == IPA_SCM_INTERRUPTED &&
+		 ++attempts < IPA_SCM_MAX_ATTEMPTS);
 	return res.a0;
 }
 EXPORT_SYMBOL(qcom_scm_mem_protect_region_id);
