@@ -11783,6 +11783,9 @@ int ipa3_plat_drv_probe(struct platform_device *pdev_p)
 		return result;
 	}
 
+	pr_info("ipa-bisect-A: dts parse ok, gsi-irq/ipa-irq ok\n");
+	return -ENODEV;
+
 	/*
 	* Since we now know where the transport's registers live,
 	* let's set up access to them.  This is done since subsequent
