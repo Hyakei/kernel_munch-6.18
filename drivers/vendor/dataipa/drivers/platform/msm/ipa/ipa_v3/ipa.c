@@ -10238,7 +10238,7 @@ static void ipa_dts_get_ulso_data(struct platform_device *pdev,
 static int get_ipa_dts_configuration(struct platform_device *pdev,
 		struct ipa3_plat_drv_res *ipa_drv_res)
 {
-	int i, result, pos;
+	int i, result, pos, irq;
 	struct resource *resource;
 	u32 *ipa_tz_unlock_reg;
 	int elem_num;
@@ -10673,13 +10673,12 @@ static int get_ipa_dts_configuration(struct platform_device *pdev,
 			ipa_drv_res->transport_mem_size);
 
 	/* Get IPA GSI IRQ number */
-	resource = platform_get_resource_byname(pdev, IORESOURCE_IRQ,
-			"gsi-irq");
-	if (!resource) {
-		IPAERR(":get resource failed for gsi-irq\n");
-		return -ENODEV;
+	irq = platform_get_irq_byname(pdev, "gsi-irq");
+	if (irq < 0) {
+		IPAERR(":get resource failed for gsi-irq (%d)\n", irq);
+		return irq == -EPROBE_DEFER ? -EPROBE_DEFER : -ENODEV;
 	}
-	ipa_drv_res->transport_irq = resource->start;
+	ipa_drv_res->transport_irq = irq;
 	IPADBG(": gsi-irq = %d\n", ipa_drv_res->transport_irq);
 
 	/* Get IPA pipe mem start ofst */
@@ -10696,13 +10695,12 @@ static int get_ipa_dts_configuration(struct platform_device *pdev,
 	}
 
 	/* Get IPA IRQ number */
-	resource = platform_get_resource_byname(pdev, IORESOURCE_IRQ,
-			"ipa-irq");
-	if (!resource) {
-		IPAERR(":get resource failed for ipa-irq\n");
-		return -ENODEV;
+	irq = platform_get_irq_byname(pdev, "ipa-irq");
+	if (irq < 0) {
+		IPAERR(":get resource failed for ipa-irq (%d)\n", irq);
+		return irq == -EPROBE_DEFER ? -EPROBE_DEFER : -ENODEV;
 	}
-	ipa_drv_res->ipa_irq = resource->start;
+	ipa_drv_res->ipa_irq = irq;
 	IPADBG(":ipa-irq = %d\n", ipa_drv_res->ipa_irq);
 
 	result = of_property_read_u32(pdev->dev.of_node, "qcom,ee",
