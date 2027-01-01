@@ -76,3 +76,4 @@ jobs:
 # retrigger: drop regdump, unsafe_memcpy
 # retrigger: -j1 dataipa
 # retrigger: ipam-objs
+# retrigger: ipam-objs-config
