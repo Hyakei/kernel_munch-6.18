@@ -953,6 +953,9 @@ int ipa3_send_cmd(u16 num_desc, struct ipa3_desc *descr)
 		IPADBG("sending imm cmd %d\n", descr[i].opcode);
 
 	ep_idx = ipa3_get_ep_mapping(IPA_CLIENT_APPS_CMD_PROD);
+	pr_info("ipa-bisect-I: I20 enter send_cmd num_desc=%d ep_idx=%d\n",
+		num_desc, ep_idx);
+	msleep(50);
 	if (-1 == ep_idx) {
 		IPAERR("Client %u is not mapped\n",
 			IPA_CLIENT_APPS_CMD_PROD);
@@ -960,6 +963,9 @@ int ipa3_send_cmd(u16 num_desc, struct ipa3_desc *descr)
 	}
 
 	sys = ipa3_ctx->ep[ep_idx].sys;
+	pr_info("ipa-bisect-I: I21 send_cmd sys=%p ep=%p\n", sys,
+		ipa3_ctx->ep[ep_idx].sys ? ipa3_ctx->ep[ep_idx].sys->ep : NULL);
+	msleep(50);
 	IPA_ACTIVE_CLIENTS_INC_SIMPLE();
 
 	if (num_desc == 1) {
@@ -975,7 +981,11 @@ int ipa3_send_cmd(u16 num_desc, struct ipa3_desc *descr)
 			result = -EFAULT;
 			goto bail;
 		}
+		pr_info("ipa-bisect-I: I22 send_one queued, enter wait\n");
+		msleep(50);
 		wait_for_completion(&descr->xfer_done);
+		pr_info("ipa-bisect-I: I23 wait done single\n");
+		msleep(50);
 	} else {
 		desc = &descr[num_desc - 1];
 		init_completion(&desc->xfer_done);
@@ -990,7 +1000,11 @@ int ipa3_send_cmd(u16 num_desc, struct ipa3_desc *descr)
 			result = -EFAULT;
 			goto bail;
 		}
+		pr_info("ipa-bisect-I: I22 send queued, enter wait\n");
+		msleep(50);
 		wait_for_completion(&desc->xfer_done);
+		pr_info("ipa-bisect-I: I23 wait done multi\n");
+		msleep(50);
 	}
 
 bail:

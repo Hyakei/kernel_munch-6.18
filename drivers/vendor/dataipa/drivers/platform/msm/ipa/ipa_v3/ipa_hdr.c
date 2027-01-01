@@ -4,6 +4,7 @@
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/delay.h>
 #include "ipa_i.h"
 #include "ipahal.h"
 
@@ -198,6 +199,10 @@ int __ipa_commit_hdr_v3_0(void)
 	enum hdr_tbl_storage loc;
 
 	memset(desc, 0, 3 * sizeof(struct ipa3_desc));
+	pr_info("ipa-bisect-I: I10 enter commit_hdr apps_hdr_size=%u ddr=%u proc_ctx_lcl=%d smem_restricted=%u\n",
+		IPA_MEM_PART(apps_hdr_size), IPA_MEM_PART(apps_hdr_size_ddr),
+		ipa3_ctx->hdr_proc_ctx_tbl_lcl, ipa3_ctx->smem_restricted_bytes);
+	msleep(50);
 
 	/* Generate structures for both SRAM and DDR header tables */
 	for (loc = HDR_TBL_LCL; loc < HDR_TBLS_TOTAL; loc++) {
@@ -205,12 +210,19 @@ int __ipa_commit_hdr_v3_0(void)
 			IPA_MEM_PART(apps_hdr_size) : IPA_MEM_PART(apps_hdr_size_ddr);
 
 		if (hdr_tbl_size) {
+			pr_info("ipa-bisect-I: I11 enter gen_hdr_tbl loc=%d tbl_size=%u end=%u\n",
+				loc, hdr_tbl_size, ipa3_ctx->hdr_tbl[loc].end);
+			msleep(50);
 			if (ipa3_generate_hdr_hw_tbl(loc, &hdr_mem[loc])) {
 				IPAERR("fail to generate %s HDR HW TBL\n",
 				       loc == HDR_TBL_LCL ? "SRAM" : "DDR");
 				goto end;
 			}
 
+			pr_info("ipa-bisect-I: I12 gen_hdr_tbl loc=%d size=%u phys=%pad base=%p\n",
+				loc, hdr_mem[loc].size, &hdr_mem[loc].phys_base,
+				hdr_mem[loc].base);
+			msleep(50);
 			if (hdr_mem[loc].size > hdr_tbl_size) {
 				IPAERR("%s HDR tbl too big needed %d avail %d\n",
 				       loc == HDR_TBL_LCL ? "SRAM" : "DDR",
@@ -220,6 +232,10 @@ int __ipa_commit_hdr_v3_0(void)
 		}
 	}
 
+	pr_info("ipa-bisect-I: I13 coal branch wan_coal_ep=%d ulso=%d num_cmd=%d\n",
+		ipa3_get_ep_mapping(IPA_CLIENT_APPS_WAN_COAL_CONS),
+		ipa3_ctx->ulso_wa, num_cmd);
+	msleep(50);
 	/* IC to close the coal frame before HPS Clear if coal is enabled */
 	if (ipa3_get_ep_mapping(IPA_CLIENT_APPS_WAN_COAL_CONS) != -1
 		&& !ipa3_ctx->ulso_wa) {
@@ -266,6 +282,10 @@ int __ipa_commit_hdr_v3_0(void)
 			goto end;
 		}
 
+		pr_info("ipa-bisect-I: I14 lcl dma_cmd local_addr=%u size=%u system=%llx num_cmd=%d\n",
+			dma_cmd_hdr.local_addr, dma_cmd_hdr.size,
+			(unsigned long long)dma_cmd_hdr.system_addr, num_cmd);
+		msleep(50);
 		ipa3_init_imm_cmd_desc(&desc[num_cmd], hdr_cmd_pyld[HDR_TBL_LCL]);
 		++num_cmd;
 		IPA_DUMP_BUFF(hdr_mem[HDR_TBL_LCL].base,
@@ -284,6 +304,10 @@ int __ipa_commit_hdr_v3_0(void)
 			goto free_dma;
 		}
 
+		pr_info("ipa-bisect-I: I15 sys hdr_init addr=%llx size=%u num_cmd=%d\n",
+			(unsigned long long)hdr_init_cmd.hdr_table_addr, hdr_mem[HDR_TBL_SYS].size,
+			num_cmd);
+		msleep(50);
 		ipa3_init_imm_cmd_desc(&desc[num_cmd], hdr_cmd_pyld[HDR_TBL_SYS]);
 		++num_cmd;
 		IPA_DUMP_BUFF(hdr_mem[HDR_TBL_SYS].base,
@@ -293,6 +317,9 @@ int __ipa_commit_hdr_v3_0(void)
 
 	/* The header memory passed to the HPC here is DDR (system),
 	   but the actual header base will be determined later for each header */
+	pr_info("ipa-bisect-I: I16 enter gen_proc_ctx sys_phys=%pad proc_ctx_end=%u\n",
+		&hdr_mem[HDR_TBL_SYS].phys_base, ipa3_ctx->hdr_proc_ctx_tbl.end);
+	msleep(50);
 	if (ipa3_generate_hdr_proc_ctx_hw_tbl(hdr_mem[HDR_TBL_SYS].phys_base,
 					      &ctx_mem,
 					      &aligned_ctx_mem)) {
@@ -300,6 +327,10 @@ int __ipa_commit_hdr_v3_0(void)
 		goto end;
 	}
 
+	pr_info("ipa-bisect-I: I17 gen_proc_ctx done ctx_size=%u ctx_phys=%pad aligned_size=%u aligned_phys=%pad\n",
+		ctx_mem.size, &ctx_mem.phys_base, aligned_ctx_mem.size,
+		&aligned_ctx_mem.phys_base);
+	msleep(50);
 	proc_ctx_size = IPA_MEM_PART(apps_hdr_proc_ctx_size);
 	proc_ctx_ofst = IPA_MEM_PART(apps_hdr_proc_ctx_ofst);
 	if (ipa3_ctx->hdr_proc_ctx_tbl_lcl) {
@@ -351,14 +382,24 @@ int __ipa_commit_hdr_v3_0(void)
 			}
 		}
 	}
+	pr_info("ipa-bisect-I: I18 ctx cmd lcl=%d local_addr=%u reg_value=%u aligned_size=%u num_cmd=%d\n",
+		ipa3_ctx->hdr_proc_ctx_tbl_lcl, dma_cmd_ctx.local_addr,
+		reg_write_cmd.value, aligned_ctx_mem.size, num_cmd);
+	msleep(50);
 	ipa3_init_imm_cmd_desc(&desc[num_cmd], ctx_cmd_pyld);
 	++num_cmd;
 	IPA_DUMP_BUFF(ctx_mem.base, ctx_mem.phys_base, ctx_mem.size);
 
+	pr_info("ipa-bisect-I: I19 enter send_cmd num_cmd=%d op0=%d op1=%d op2=%d op3=%d\n",
+		num_cmd, desc[0].opcode, desc[1].opcode, desc[2].opcode,
+		desc[3].opcode);
+	msleep(50);
 	if (ipa3_send_cmd(num_cmd, desc))
 		IPAERR("fail to send immediate command\n");
 	else
 		rc = 0;
+	pr_info("ipa-bisect-I: I24 send_cmd done rc=%d\n", rc);
+	msleep(50);
 
 	if (!rc && hdr_mem[HDR_TBL_SYS].base) {
 		if (ipa3_ctx->hdr_sys_mem.phys_base) {
@@ -422,6 +463,8 @@ end:
 	if (hdr_cmd_pyld[HDR_TBL_LCL])
 		ipahal_destroy_imm_cmd(hdr_cmd_pyld[HDR_TBL_LCL]);
 
+	pr_info("ipa-bisect-I: I25 exit commit_hdr rc=%d\n", rc);
+	msleep(50);
 	return rc;
 }
 
@@ -570,6 +613,9 @@ static int __ipa_add_hdr(struct ipa_hdr_add *hdr, bool user,
 	int mem_size;
 	enum hdr_tbl_storage hdr_tbl_loc;
 
+	pr_info("ipa-bisect-I: I3 enter __ipa_add_hdr len=%d type=%d is_partial=%d status=%d user=%d\n",
+		hdr->hdr_len, hdr->type, hdr->is_partial, hdr->status, user);
+	msleep(50);
 	if (hdr->hdr_len > IPA_HDR_MAX_SIZE) {
 		IPAERR_RL("bad param\n");
 		goto error;
@@ -598,6 +644,9 @@ static int __ipa_add_hdr(struct ipa_hdr_add *hdr, bool user,
 	entry->is_lcl = ((IPA_MEM_PART(apps_hdr_size_ddr) &&
 			 (entry->is_partial || (hdr->status == IPA_HDR_TO_DDR_PATTERN))) ||
 			 !IPA_MEM_PART(apps_hdr_size)) ? false : true;
+	pr_info("ipa-bisect-I: I4 entry alloc entry=%p is_lcl=%d hdr_cache=%p\n",
+		entry, entry->is_lcl, ipa3_ctx->hdr_cache);
+	msleep(50);
 
 	/* check to see if adding header entry with duplicate name */
 	for (hdr_tbl_loc = HDR_TBL_LCL; hdr_tbl_loc < HDR_TBLS_TOTAL; hdr_tbl_loc++) {
@@ -640,6 +689,9 @@ static int __ipa_add_hdr(struct ipa_hdr_add *hdr, bool user,
 
 	htbl = entry->is_lcl ? &ipa3_ctx->hdr_tbl[HDR_TBL_LCL] : &ipa3_ctx->hdr_tbl[HDR_TBL_SYS];
 	mem_size = entry->is_lcl ? IPA_MEM_PART(apps_hdr_size) : IPA_MEM_PART(apps_hdr_size_ddr);
+	pr_info("ipa-bisect-I: I5 bin=%d htbl_end=%u hdr_cnt=%u mem_size=%d\n",
+		bin, htbl->end, htbl->hdr_cnt, mem_size);
+	msleep(50);
 
 	if (list_empty(&htbl->head_free_offset_list[bin])) {
 		/*
@@ -709,7 +761,10 @@ create_entry:
 	}
 
 free_list:
-
+	pr_info("ipa-bisect-I: I6 offset=%u offset_entry=%p htbl_end=%u\n",
+		entry->offset_entry ? entry->offset_entry->offset : 0,
+		entry->offset_entry, htbl->end);
+	msleep(50);
 	list_add(&entry->link, &htbl->head_hdr_entry_list);
 	htbl->hdr_cnt++;
 	IPADBG("add hdr of sz=%d hdr_cnt=%d ofst=%d to %s table\n",
@@ -730,6 +785,9 @@ free_list:
 	if (entry_out)
 		*entry_out = entry;
 
+	pr_info("ipa-bisect-I: I7 __ipa_add_hdr done id=%d hdr_hdl=%u ref_cnt=%d\n",
+		id, hdr->hdr_hdl, entry->ref_cnt);
+	msleep(50);
 	return 0;
 
 ipa_insert_failed:
@@ -1047,7 +1105,12 @@ int ipa3_add_hdr_usr(struct ipa_ioc_add_hdr *hdrs, bool user_only)
 		return -EINVAL;
 	}
 
+	pr_info("ipa-bisect-I: I1 enter add_hdr_usr num_hdrs=%d commit=%d user_only=%d\n",
+		hdrs->num_hdrs, hdrs->commit, user_only);
+	msleep(50);
 	mutex_lock(&ipa3_ctx->lock);
+	pr_info("ipa-bisect-I: I2 mutex acquired\n");
+	msleep(50);
 	IPADBG("adding %d headers to IPA driver internal data struct\n",
 			hdrs->num_hdrs);
 	for (i = 0; i < hdrs->num_hdrs; i++) {
@@ -1059,8 +1122,14 @@ int ipa3_add_hdr_usr(struct ipa_ioc_add_hdr *hdrs, bool user_only)
 		}
 	}
 
+	pr_info("ipa-bisect-I: I8 add loop done status0=%d commit=%d ctrl=%p commit_fn=%p\n",
+		hdrs->hdr[0].status, hdrs->commit, ipa3_ctx->ctrl,
+		ipa3_ctx->ctrl ? ipa3_ctx->ctrl->ipa3_commit_hdr : NULL);
+	msleep(50);
 	if (hdrs->commit) {
 		IPADBG("committing all headers to IPA core");
+		pr_info("ipa-bisect-I: I9 enter commit_hdr\n");
+		msleep(50);
 		if (ipa3_ctx->ctrl->ipa3_commit_hdr()) {
 			result = -EPERM;
 			goto bail;
@@ -1068,6 +1137,8 @@ int ipa3_add_hdr_usr(struct ipa_ioc_add_hdr *hdrs, bool user_only)
 	}
 	result = 0;
 bail:
+	pr_info("ipa-bisect-I: I26 exit add_hdr_usr result=%d\n", result);
+	msleep(50);
 	mutex_unlock(&ipa3_ctx->lock);
 	return result;
 }
