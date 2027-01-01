@@ -7,7 +7,7 @@
 # rmnet_ctl_ipa.o/rmnet_ll_ipa.o verified to call no datarmnet
 # symbols, so they stay in core (not behind DATARMNET).
 obj-y += ipam.o
-ipam-y += ipa_rm.o \
+ipam-objs += ipa_rm.o \
 	ipa_rm_dependency_graph.o \
 	ipa_rm_peers_list.o \
 	ipa_rm_resource.o \

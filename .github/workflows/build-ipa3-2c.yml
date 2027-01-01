@@ -75,3 +75,4 @@ jobs:
 # retrigger: regdump defines
 # retrigger: drop regdump, unsafe_memcpy
 # retrigger: -j1 dataipa
+# retrigger: ipam-objs
