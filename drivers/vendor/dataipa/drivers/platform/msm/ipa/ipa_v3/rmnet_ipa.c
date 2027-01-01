@@ -1104,7 +1104,7 @@ static int ipa3_wwan_del_ul_flt_rule_to_ipa(void)
 		flt_rule_entry.hdl = ipa3_qmi_ctx->q6_ul_filter_rule_hdl[i];
 		/* debug rt-hdl*/
 		IPAWANDBG("delete-IPA rule index(%d)\n", i);
-		memcpy(&(param->hdl[0]), &flt_rule_entry,
+		memcpy((void *)param->hdl, &flt_rule_entry,
 			sizeof(struct ipa_flt_rule_del));
 		if (ipa3_del_flt_rule((struct ipa_ioc_del_flt_rule *)param)) {
 			IPAWANERR("del A7 UL filter rule(%d) failed\n", i);
