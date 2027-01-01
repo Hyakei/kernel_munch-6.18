@@ -534,9 +534,11 @@ static struct notifier_block ipa_pm_notifier = {
 
 static const struct dev_pm_ops ipa_pm_ops = {
 	.suspend_late = ipa3_ap_suspend,
+#if IS_ENABLED(CONFIG_HIBERNATION)
 	.freeze_late = ipa3_ap_freeze,
 	.resume_early = ipa3_ap_resume,
 	.restore_early = ipa3_ap_resume,
+#endif
 };
 
 static struct platform_driver ipa_plat_drv = {
