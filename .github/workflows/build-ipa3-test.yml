@@ -1,6 +1,6 @@
 name: IPA3 test packaging (core)
 # Stage 4B: isolated test packaging for vendor IPA3 core profile.
-# Bisect H build trigger (comment only).
+# Bisect I build trigger (comment only).
 # workflow_dispatch + push path-limited to this file only (dispatch-only
 # workflow on a non-default branch cannot be dispatched via GitHub API).
 # Does not touch munch.fragment; the core fragment is merged inline
