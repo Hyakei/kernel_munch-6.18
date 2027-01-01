@@ -66,3 +66,4 @@ jobs:
 # retrigger: trace path + Werror demotions
 # retrigger: -I srctree for trace
 # retrigger: MSI/NAPI/trace API port
+# retrigger: napi_schedule

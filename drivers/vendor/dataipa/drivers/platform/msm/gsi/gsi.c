@@ -1401,7 +1401,6 @@ static int __gsi_request_msi_irq(unsigned long msi)
 static int __gsi_allocate_msis(void)
 {
 	int result = 0;
-	struct msi_desc *desc = NULL;
 	size_t size = 0;
 
 	/* Allocate all MSIs */
