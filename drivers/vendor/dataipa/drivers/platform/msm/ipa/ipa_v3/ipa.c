@@ -6216,9 +6216,19 @@ static int ipa3_setup_apps_pipes(void)
 	struct ipa_sys_connect_params sys_in;
 	int result = 0;
 
+	pr_err("ipa-bisect-G: enter setup_apps_pipes hw_type=%d ch20_wa=%d fltrt_not_hashable=%d lan_coal=%d mhi=%d ulso=%d\n",
+		ipa3_ctx->ipa_hw_type, ipa3_ctx->gsi_ch20_wa,
+		ipa3_ctx->ipa_fltrt_not_hashable, ipa3_ctx->lan_coal_enable,
+		ipa3_ctx->ipa_config_is_mhi, ipa3_ctx->ulso_supported);
+	msleep(50);
+
 	if (ipa3_ctx->gsi_ch20_wa) {
 		IPADBG("Allocating GSI physical channel 20\n");
+		pr_err("ipa-bisect-G: enter gsi_ch20_wa\n");
+		msleep(50);
 		result = ipa_gsi_ch20_wa();
+		pr_err("ipa-bisect-G: gsi_ch20_wa ret=%d\n", result);
+		msleep(50);
 		if (result) {
 			IPAERR("ipa_gsi_ch20_wa failed %d\n", result);
 			goto fail_ch20_wa;
@@ -6226,11 +6236,15 @@ static int ipa3_setup_apps_pipes(void)
 	}
 
 	/* allocate the common PROD event ring */
+	pr_err("ipa-bisect-G: enter alloc_common_event_ring\n");
+	msleep(50);
 	if (ipa3_alloc_common_event_ring()) {
 		IPAERR("ipa3_alloc_common_event_ring failed.\n");
 		result = -EPERM;
 		goto fail_ch20_wa;
 	}
+	pr_err("ipa-bisect-G: alloc_common_event_ring ret=0\n");
+	msleep(50);
 
 	/* CMD OUT (AP->IPA) */
 	memset(&sys_in, 0, sizeof(struct ipa_sys_connect_params));
@@ -6238,67 +6252,114 @@ static int ipa3_setup_apps_pipes(void)
 	sys_in.desc_fifo_sz = IPA_SYS_DESC_FIFO_SZ;
 	sys_in.ipa_ep_cfg.mode.mode = IPA_DMA;
 	sys_in.ipa_ep_cfg.mode.dst = IPA_CLIENT_APPS_LAN_CONS;
+	pr_err("ipa-bisect-G: enter setup_sys_pipe APPS_CMD_PROD\n");
+	msleep(50);
 	if (ipa3_setup_sys_pipe(&sys_in, &ipa3_ctx->clnt_hdl_cmd)) {
 		IPAERR(":setup sys pipe (APPS_CMD_PROD) failed.\n");
 		result = -EPERM;
 		goto fail_ch20_wa;
 	}
+	pr_err("ipa-bisect-G: setup_sys_pipe APPS_CMD_PROD ret=0\n");
+	msleep(50);
 	IPADBG("Apps to IPA cmd pipe is connected\n");
 
 	IPADBG("Will initialize SRAM\n");
+	pr_err("ipa-bisect-G: enter init_sram\n");
+	msleep(50);
 	ipa3_ctx->ctrl->ipa_init_sram();
+	pr_err("ipa-bisect-G: after init_sram\n");
+	msleep(50);
 	IPADBG("SRAM initialized\n");
 
 	IPADBG("Will initialize HDR\n");
+	pr_err("ipa-bisect-G: enter init_hdr\n");
+	msleep(50);
 	ipa3_ctx->ctrl->ipa_init_hdr();
+	pr_err("ipa-bisect-G: after init_hdr\n");
+	msleep(50);
 	IPADBG("HDR initialized\n");
 
 	IPADBG("Will initialize V4 RT\n");
+	pr_err("ipa-bisect-G: enter init_rt4\n");
+	msleep(50);
 	ipa3_ctx->ctrl->ipa_init_rt4();
+	pr_err("ipa-bisect-G: after init_rt4\n");
+	msleep(50);
 	IPADBG("V4 RT initialized\n");
 
 	IPADBG("Will initialize V6 RT\n");
+	pr_err("ipa-bisect-G: enter init_rt6\n");
+	msleep(50);
 	ipa3_ctx->ctrl->ipa_init_rt6();
+	pr_err("ipa-bisect-G: after init_rt6\n");
+	msleep(50);
 	IPADBG("V6 RT initialized\n");
 
 	IPADBG("Will initialize V4 FLT\n");
+	pr_err("ipa-bisect-G: enter init_flt4\n");
+	msleep(50);
 	ipa3_ctx->ctrl->ipa_init_flt4();
+	pr_err("ipa-bisect-G: after init_flt4\n");
+	msleep(50);
 	IPADBG("V4 FLT initialized\n");
 
 	IPADBG("Will initialize V6 FLT\n");
+	pr_err("ipa-bisect-G: enter init_flt6\n");
+	msleep(50);
 	ipa3_ctx->ctrl->ipa_init_flt6();
+	pr_err("ipa-bisect-G: after init_flt6\n");
+	msleep(50);
 	IPADBG("V6 FLT initialized\n");
 
 	if (!ipa3_ctx->ipa_fltrt_not_hashable) {
+		pr_err("ipa-bisect-G: enter setup_flt_hash_tuple\n");
+		msleep(50);
 		if (ipa3_setup_flt_hash_tuple()) {
 			IPAERR(":fail to configure flt hash tuple\n");
 			result = -EPERM;
 			goto fail_flt_hash_tuple;
 		}
+		pr_err("ipa-bisect-G: setup_flt_hash_tuple ret=0\n");
+		msleep(50);
 		IPADBG("flt hash tuple is configured\n");
 
+		pr_err("ipa-bisect-G: enter setup_rt_hash_tuple\n");
+		msleep(50);
 		if (ipa3_setup_rt_hash_tuple()) {
 			IPAERR(":fail to configure rt hash tuple\n");
 			result = -EPERM;
 			goto fail_flt_hash_tuple;
 		}
+		pr_err("ipa-bisect-G: setup_rt_hash_tuple ret=0\n");
+		msleep(50);
 		IPADBG("rt hash tuple is configured\n");
 	}
+	pr_err("ipa-bisect-G: enter setup_exception_path\n");
+	msleep(50);
 	if (ipa3_setup_exception_path()) {
 		IPAERR(":fail to setup excp path\n");
 		result = -EPERM;
 		goto fail_flt_hash_tuple;
 	}
+	pr_err("ipa-bisect-G: setup_exception_path ret=0\n");
+	msleep(50);
 	IPADBG("Exception path was successfully set");
 
+	pr_err("ipa-bisect-G: enter setup_dflt_rt_tables\n");
+	msleep(50);
 	if (ipa3_setup_dflt_rt_tables()) {
 		IPAERR(":fail to setup dflt routes\n");
 		result = -EPERM;
 		goto fail_flt_hash_tuple;
 	}
+	pr_err("ipa-bisect-G: setup_dflt_rt_tables ret=0\n");
+	msleep(50);
 	IPADBG("default routing was set\n");
 
 	ipa3_ctx->clnt_hdl_data_in = 0;
+	pr_err("ipa-bisect-G: lan branch hw_type=%d lan_coal=%d\n",
+		ipa3_ctx->ipa_hw_type, ipa3_ctx->lan_coal_enable);
+	msleep(50);
 
 	if (ipa3_ctx->ipa_hw_type >= IPA_HW_v5_5 &&
 		ipa3_ctx->lan_coal_enable) {
@@ -6329,6 +6390,8 @@ static int ipa3_setup_apps_pipes(void)
 		 * source EP call-back
 		 */
 		spin_lock_init(&ipa3_ctx->disconnect_lock);
+		pr_err("ipa-bisect-G: enter setup_sys_pipe LAN_COAL_CONS\n");
+		msleep(50);
 		if (ipa3_setup_sys_pipe(&sys_in, &ipa3_ctx->clnt_hdl_data_in)) {
 			IPAERR(":setup sys pipe (LAN_COAL_CONS) failed.\n");
 			result = -EPERM;
@@ -6363,6 +6426,8 @@ static int ipa3_setup_apps_pipes(void)
 		 * This lock intended to protect the access to the source EP call-back
 		 */
 		spin_lock_init(&ipa3_ctx->disconnect_lock);
+		pr_err("ipa-bisect-G: enter setup_sys_pipe LAN_CONS\n");
+		msleep(50);
 		if (ipa3_setup_sys_pipe(&sys_in, &ipa3_ctx->clnt_hdl_data_in)) {
 			IPAERR(":setup sys pipe (LAN_CONS) failed.\n");
 			result = -EPERM;
@@ -6370,6 +6435,8 @@ static int ipa3_setup_apps_pipes(void)
 		}
 	}
 
+	pr_err("ipa-bisect-G: setup_sys_pipe LAN_IN ret=0\n");
+	msleep(50);
 	/* LAN OUT (AP->IPA) */
 	if (!ipa3_ctx->ipa_config_is_mhi) {
 		memset(&sys_in, 0, sizeof(struct ipa_sys_connect_params));
@@ -6385,6 +6452,8 @@ static int ipa3_setup_apps_pipes(void)
 			sys_in.ipa_ep_cfg.hdr_ext.hdr_bytes_to_remove_valid = true;
 			sys_in.ipa_ep_cfg.hdr_ext.hdr_bytes_to_remove = QMAP_HDR_LEN;
 		}
+		pr_err("ipa-bisect-G: enter setup_sys_pipe LAN_PROD\n");
+		msleep(50);
 		if (ipa3_setup_sys_pipe(&sys_in,
 			&ipa3_ctx->clnt_hdl_data_out)) {
 			IPAERR(":setup sys pipe (LAN_PROD) failed.\n");
@@ -6393,12 +6462,20 @@ static int ipa3_setup_apps_pipes(void)
 		}
 	}
 
+	pr_err("ipa-bisect-G: setup_apps_pipes return 0\n");
+	msleep(50);
 	return 0;
 
 fail_lan_data_out:
+	pr_err("ipa-bisect-G: fail_lan_data_out result=%d\n", result);
+	msleep(50);
+
 	if ( ipa3_ctx->clnt_hdl_data_in )
 		ipa3_teardown_sys_pipe(ipa3_ctx->clnt_hdl_data_in);
 fail_flt_hash_tuple:
+	pr_err("ipa-bisect-G: fail_flt_hash_tuple result=%d\n", result);
+	msleep(50);
+
 	if (ipa3_ctx->dflt_v6_rt_rule_hdl)
 		__ipa3_del_rt_rule(ipa3_ctx->dflt_v6_rt_rule_hdl);
 	if (ipa3_ctx->dflt_v4_rt_rule_hdl)
@@ -6407,6 +6484,8 @@ fail_flt_hash_tuple:
 		__ipa3_del_hdr(ipa3_ctx->excp_hdr_hdl, false);
 	ipa3_teardown_sys_pipe(ipa3_ctx->clnt_hdl_cmd);
 fail_ch20_wa:
+	pr_err("ipa-bisect-G: setup_apps_pipes return result=%d\n", result);
+	msleep(50);
 	return result;
 }
 
