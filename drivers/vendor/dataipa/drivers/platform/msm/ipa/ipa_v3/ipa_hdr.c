@@ -1122,8 +1122,8 @@ int ipa3_add_hdr_usr(struct ipa_ioc_add_hdr *hdrs, bool user_only)
 		}
 	}
 
-	pr_info("ipa-bisect-I: I8 add loop done status0=%d commit=%d ctrl=%p commit_fn=%p\n",
-		hdrs->hdr[0].status, hdrs->commit, ipa3_ctx->ctrl,
+	pr_info("ipa-bisect-I: I8 add loop done num_hdrs=%d commit=%d ctrl=%p commit_fn=%p\n",
+		hdrs->num_hdrs, hdrs->commit, ipa3_ctx->ctrl,
 		ipa3_ctx->ctrl ? ipa3_ctx->ctrl->ipa3_commit_hdr : NULL);
 	msleep(50);
 	if (hdrs->commit) {
