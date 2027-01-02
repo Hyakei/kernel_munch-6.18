@@ -788,6 +788,8 @@ free_list:
 	pr_info("ipa-bisect-I: I7 __ipa_add_hdr done id=%d hdr_hdl=%u ref_cnt=%d\n",
 		id, hdr->hdr_hdl, entry->ref_cnt);
 	msleep(50);
+	pr_info("ipa-bisect-J: J1 before return 0\n");
+	msleep(50);
 	return 0;
 
 ipa_insert_failed:
@@ -1118,9 +1120,20 @@ int ipa3_add_hdr_usr(struct ipa_ioc_add_hdr *hdrs, bool user_only)
 			IPAERR_RL("failed to add hdr %d\n", i);
 			hdrs->hdr[i].status = -1;
 		} else {
+			pr_info("ipa-bisect-J: J2 back in add loop i=%d before status assign\n", i);
+			msleep(50);
 			hdrs->hdr[i].status = 0;
+			pr_info("ipa-bisect-J: J3 after status assign i=%d\n", i);
+			msleep(50);
 		}
 	}
+	pr_info("ipa-bisect-J: J4 after add loop\n");
+	msleep(50);
+	pr_info("ipa-bisect-J: J5 before ipa3_ctx check ipa3_ctx=%p\n",
+		ipa3_ctx);
+	msleep(50);
+	pr_info("ipa-bisect-J: J6 ipa3_ctx null=%d\n", ipa3_ctx == NULL);
+	msleep(50);
 
 	pr_info("ipa-bisect-I: I8 add loop done num_hdrs=%d commit=%d ctrl=%p commit_fn=%p\n",
 		hdrs->num_hdrs, hdrs->commit, ipa3_ctx->ctrl,
