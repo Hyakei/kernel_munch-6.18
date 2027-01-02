@@ -1,0 +1,116 @@
+name: Bisect J diagnostic objdump (temporary)
+# Stage 4B: isolated test packaging for vendor IPA3 core profile.
+# Diagnostic only: same build as bisect-J de0786bb, plus vmlinux objdump.
+# Does not change kernel code, config, or AnyKernel zip contents.
+# workflow_dispatch + push path-limited to this file only (dispatch-only
+# workflow on a non-default branch cannot be dispatched via GitHub API).
+# Does not touch munch.fragment; the core fragment is merged inline
+# exactly like build-ipa3-2c.yml profile=core.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - debug/bisect-j-objdump
+    paths:
+      - .github/workflows/diag-bisect-j-objdump.yml
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          submodules: true
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev dwarves zstd lz4 device-tree-compiler python3 zip ccache
+      - name: Restore ccache (core profile cache, restore-only)
+        id: ccache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.ccache
+          key: ccache-ipa3-2c-core-neutron06092026-${{ hashFiles('.github/workflows/build-ipa3-2c.yml', 'arch/arm64/configs/munch.fragment', 'arch/arm64/configs/munch-camera.fragment') }}
+          restore-keys: |
+            ccache-ipa3-2c-core-neutron06092026-
+            ccache-neutron06092026-
+      - name: Neutron Clang 06092026
+        run: |
+          mkdir -p $HOME/neutron
+          curl -fL https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/06092026/neutron-clang-06092026.tar.zst -o /tmp/neutron.tar.zst
+          echo '531083928c8e37f6b31e324dbfd0b5a8323f989b1c57ff2c1368b889b5b1bd30  /tmp/neutron.tar.zst' | sha256sum -c -
+          tar --zstd -xf /tmp/neutron.tar.zst -C $HOME/neutron
+      - name: Build core (IPA3=y MPM=n) Image dtbs modules
+        run: |
+          set -eo pipefail
+          CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
+          export PATH="$(dirname $CLANG_BIN):$PATH"
+          clang --version; ld.lld --version
+          export ARCH=arm64 LLVM=1 LLVM_IAS=1
+          export CCACHE_DIR="$HOME/.ccache"
+          ccache --max-size=4G
+          ccache --zero-stats
+          trap 'ccache --show-stats || true' EXIT
+          make O=out gki_defconfig
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch.fragment
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config arch/arm64/configs/munch-camera.fragment
+          # core profile fragment, inline, identical to build-ipa3-2c.yml
+          printf 'CONFIG_MUNCH_VENDOR_IPA3=y\n# CONFIG_MUNCH_VENDOR_IPA3_MPM is not set\n# CONFIG_MUNCH_VENDOR_DATARMNET is not set\nCONFIG_LOG_BUF_SHIFT=20\n' > /tmp/ipa3.fragment
+          ./scripts/kconfig/merge_config.sh -m -O out out/.config /tmp/ipa3.fragment
+          make O=out olddefconfig
+          echo "=== KCONFIG ASSERTS ==="
+          assert_y() {
+            if grep -qx "CONFIG_$1=y" out/.config; then echo "ASSERT OK CONFIG_$1=y";
+            else echo "ASSERT FAIL CONFIG_$1=y missing"; grep -E "^#? ?CONFIG_$1[= ]" out/.config || echo "(absent)"; exit 1; fi
+          }
+          assert_n() {
+            if grep -qx "# CONFIG_$1 is not set" out/.config; then echo "ASSERT OK CONFIG_$1 not set";
+            else echo "ASSERT FAIL CONFIG_$1 should be not set"; grep -E "^#? ?CONFIG_$1[= ]" out/.config || echo "(absent)"; exit 1; fi
+          }
+          assert_y MUNCH_VENDOR_IPA3
+          assert_n MUNCH_VENDOR_IPA3_MPM
+          assert_n QCOM_IPA
+          assert_y RMNET
+          assert_y QCOM_MDT_LOADER
+          assert_y QCOM_Q6V5_PAS
+          assert_y QCOM_SCM
+          assert_y INTERCONNECT_QCOM_SM8250
+          assert_y ARM_SMMU
+          assert_y FW_LOADER
+          assert_y FW_LOADER_USER_HELPER
+          assert_y FW_LOADER_USER_HELPER_FALLBACK
+          assert_y PSTORE
+          assert_y PSTORE_CONSOLE
+          assert_y PSTORE_PMSG
+          assert_y PSTORE_RAM
+          if grep -qx 'CONFIG_LOG_BUF_SHIFT=20' out/.config; then echo 'ASSERT OK CONFIG_LOG_BUF_SHIFT=20'; else echo 'ASSERT FAIL CONFIG_LOG_BUF_SHIFT=20 missing'; grep -E '^#? ?CONFIG_LOG_BUF_SHIFT[= ]' out/.config || echo '(absent)'; exit 1; fi
+          grep -E '^CONFIG_LOG_BUF_SHIFT=' out/.config
+          echo "=== PAGE_SIZE ==="; grep -E 'CONFIG_ARM64_(4K|16K|64K)_PAGES|CONFIG_PAGE_SIZE' out/.config || true
+          make O=out -j$(nproc) CC="ccache clang" HOSTCC="ccache gcc" Image dtbs modules 2>&1 | tee build.log
+          echo "=== WARNING COUNTS ==="
+          echo "Wformat=$(grep -c -- '-Wformat' build.log || true) Wformat-insufficient=$(grep -c 'format-insufficient-args' build.log || true) Wformat-extra=$(grep -c 'format-extra-args' build.log || true) errors=$(grep -c 'error:' build.log || true) warnings=$(grep -c 'warning:' build.log || true)"
+          ccache --show-stats
+          touch .build-ok
+      - name: Diagnostic objdump vmlinux (J2/J3 brk check)
+        run: |
+          set -x
+          CLANG_BIN=$(find $HOME/neutron -maxdepth 3 -path '*/bin/clang' | head -1)
+          export PATH="$(dirname $CLANG_BIN):$PATH"
+          mkdir -p diag
+          ls -l out/vmlinux | tee diag/vmlinux-ls.txt
+          llvm-nm out/vmlinux 2>/dev/null | grep -E 'ipa3_add_hdr_usr|__ipa_add_hdr' | tee diag/nm.txt || echo "NM: no symbol match" | tee -a diag/nm.txt
+          for sym in ipa3_add_hdr_usr __ipa_add_hdr; do
+            echo "=== $sym ===" >> diag/objdump.txt
+            llvm-objdump -d -l --disassemble=$sym out/vmlinux >> diag/objdump.txt 2>&1 || echo "objdump $sym failed" >> diag/objdump.txt
+          done
+          grep -n -E 'brk|ipa-bisect-J|ipa-bisect-I|ipa_hdr.c' diag/objdump.txt | head -200 | tee diag/brk-grep.txt || true
+          strings -a out/vmlinux | grep -E 'ipa-bisect-[IJ]:' | sort -u | tee diag/strings.txt || true
+          grep -E 'UBSAN|FORTIFY|STACKPROTECTOR|STRICT_FLEX' out/.config | tee diag/config-ubsan.txt || true
+          wc -l diag/objdump.txt; grep -c 'brk' diag/objdump.txt || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: bisect-j-objdump-diag
+          path: |
+            diag/
+            build.log
